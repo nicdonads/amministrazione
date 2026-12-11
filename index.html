@@ -508,7 +508,6 @@ document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
     if(v==="__new"){v=(prompt("Nome del cliente")||"").trim();if(!v)return render();S.clienti.push(v)}
     i.cliente=v;save();render();toast(`Metti da parte ${eur2(tassaDi(i))}`)}
 });
-document.getElementById("fab").onclick=fabMenu;
 
 /* ===== avvio ===== */
 if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{})}
