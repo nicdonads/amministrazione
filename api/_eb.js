@@ -8,9 +8,16 @@ export const ASPSP = { name: 'BPER Banca', country: 'IT' };
 function chiave() {
   const raw = String(process.env.EB_PRIVATE_KEY || '').replace(/\\n/g, '\n');
   const m = raw.match(/-----BEGIN ([A-Z ]*PRIVATE KEY)-----([\s\S]*?)-----END \1-----/);
-  if (!m) { const e = new Error('Chiave privata non riconosciuta: incolla tutto il file .pem'); e.status = 500; throw e; }
-  const body = m[2].replace(/[^A-Za-z0-9+/=]/g, '');
-  return '-----BEGIN ' + m[1] + '-----\n' + body.match(/.{1,64}/g).join('\n') + '\n-----END ' + m[1] + '-----\n';
+  const wrap = (tipo, b) => '-----BEGIN ' + tipo + '-----\n' + b.match(/.{1,64}/g).join('\n') + '\n-----END ' + tipo + '-----\n';
+  if (m) return wrap(m[1], m[2].replace(/[^A-Za-z0-9+/=]/g, ''));
+  // Incollato senza le righe BEGIN/END: provo i due formati possibili.
+  const body = raw.replace(/-----[^-]*-----/g, '').replace(/[^A-Za-z0-9+/=]/g, '');
+  for (const tipo of ['PRIVATE KEY', 'RSA PRIVATE KEY']) {
+    const pem = wrap(tipo, body || 'x');
+    try { crypto.createPrivateKey(pem); return pem; } catch { /* provo il prossimo */ }
+  }
+  const e = new Error('Chiave privata non riconosciuta (' + raw.length + ' caratteri): incolla tutto il file .pem');
+  e.status = 500; throw e;
 }
 
 const b64u = (s) => Buffer.from(s).toString('base64url');
