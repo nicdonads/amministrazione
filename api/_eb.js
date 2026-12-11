@@ -4,13 +4,22 @@ const API = 'https://api.enablebanking.com';
 export const REDIRECT = 'https://nicdonads.github.io/amministrazione/';
 export const ASPSP = { name: 'BPER Banca', country: 'IT' };
 
+// Ricostruisce il PEM anche se incollato su una riga o con spazi al posto degli a capo.
+function chiave() {
+  const raw = String(process.env.EB_PRIVATE_KEY || '').replace(/\\n/g, '\n');
+  const m = raw.match(/-----BEGIN ([A-Z ]*PRIVATE KEY)-----([\s\S]*?)-----END \1-----/);
+  if (!m) { const e = new Error('Chiave privata non riconosciuta: incolla tutto il file .pem'); e.status = 500; throw e; }
+  const body = m[2].replace(/[^A-Za-z0-9+/=]/g, '');
+  return '-----BEGIN ' + m[1] + '-----\n' + body.match(/.{1,64}/g).join('\n') + '\n-----END ' + m[1] + '-----\n';
+}
+
 const b64u = (s) => Buffer.from(s).toString('base64url');
 
 function jwt() {
   const now = Math.floor(Date.now() / 1000);
   const head = b64u(JSON.stringify({ typ: 'JWT', alg: 'RS256', kid: process.env.EB_APP_ID }));
   const body = b64u(JSON.stringify({ iss: 'enablebanking.com', aud: 'api.enablebanking.com', iat: now, exp: now + 3600 }));
-  const key = process.env.EB_PRIVATE_KEY.replace(/\\n/g, '\n');
+  const key = chiave();
   const sig = crypto.sign('RSA-SHA256', Buffer.from(head + '.' + body), key).toString('base64url');
   return head + '.' + body + '.' + sig;
 }
