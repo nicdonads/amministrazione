@@ -103,7 +103,7 @@ function num(v){if(typeof v==="number")return v;v=String(v||"").trim().replace(/
 
 function defaultState(){
   return {v:1,updatedAt:0,
-    settings:{coeff:78,inps:26.07,imposta:{"2026":5,"2027":15},impostaDefault:15,soglia:85000,mesiFondo:6},
+    settings:{coeff:78,inps:26.07,imposta:{"2026":5,"2027":15},impostaDefault:15,soglia:85000,mesiFondo:6,tasseDal:"2027-01-01"},
     clienti:SEED.clienti,
     incassi:SEED.incassi,
     tasse:SEED.tasse,
@@ -143,14 +143,15 @@ function login(){firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthPro
 /* ===== calcoli ===== */
 const anni=()=>[...new Set([...S.incassi.map(i=>i.data.slice(0,4)),String(new Date().getFullYear())])].sort();
 function aliquota(y){const st=S.settings;const imp=st.imposta[y]??st.impostaDefault;return st.coeff/100*(imp+st.inps)/100}
-function tassaDi(i){return Math.round(i.importo*aliquota(i.data.slice(0,4))*100)/100}
+function tassaDi(i){if(S.settings.tasseDal&&i.data<S.settings.tasseDal)return 0;return Math.round(i.importo*aliquota(i.data.slice(0,4))*100)/100}
 const incassati=()=>S.incassi.filter(i=>i.stato==="incassato");
 function fatturatoAnno(y){return incassati().filter(i=>i.data.startsWith(y)).reduce((t,i)=>t+i.importo,0)}
 function tasseStato(){
   const maturate=incassati().reduce((t,i)=>t+tassaDi(i),0);
   const vers=S.tasse.filter(t=>t.tipo==="versamento").reduce((a,t)=>a+t.importo,0);
   const f24=S.tasse.filter(t=>t.tipo==="f24").reduce((a,t)=>a+t.importo,0);
-  return {maturate,vers,f24,saldo:vers-f24,arretrato:Math.round((maturate-vers)*100)/100};
+  const iniz=S.tasse.filter(t=>t.tipo==="saldo").reduce((a,t)=>a+t.importo,0);
+  return {maturate,vers,f24,saldo:iniz+vers-f24,arretrato:Math.round((maturate-vers)*100)/100};
 }
 const voci=()=>S.tenore.flatMap(s=>s.voci);
 const tenoreTot=()=>voci().reduce((t,v)=>t+(+v.importo||0),0);
@@ -207,7 +208,7 @@ function vIncassi(){
   <div class="card mel"><div class="muted small">Incassato ${anno}</div><div class="big">${eur(tot)}</div><div class="small">tasse stimate ${eur(tas)} · aliquota ${(aliquota(anno)*100).toFixed(1)}% sull'incassato</div></div>
   <div class="card"><h2>Per cliente</h2><div class="list">${Object.entries(perCli).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="between"><span class="ellipsis">${esc(c)}</span><span class="num">${eur(v)}</span></div>`).join("")||`<div class="muted">Nessun incasso.</div>`}</div></div>
   <div class="card"><h2>Movimenti</h2><div class="list">`;
-  out+=lst.map(i=>`<div class="row"><div class="grow"><div class="ellipsis"><b>${esc(i.cliente||"Cliente da abbinare")}</b> ${i.stato==="atteso"?'<span class="tag att">atteso</span>':""}${!i.cliente?' <span class="tag warn">abbina</span>':""}</div><div class="small muted">${i.data.split("-").reverse().join("/")} · tasse ${eur2(tassaDi(i))}</div></div><span class="num">${eur(i.importo)}</span><button class="btn x" data-edit-inc="${i.id}">›</button></div>`).join("")||`<div class="muted">Tocca + per aggiungere il primo incasso.</div>`;
+  out+=lst.map(i=>`<div class="row"><div class="grow"><div class="ellipsis"><b>${esc(i.cliente||"Cliente da abbinare")}</b> ${i.stato==="atteso"?'<span class="tag att">atteso</span>':""}${!i.cliente?' <span class="tag warn">abbina</span>':""}</div><div class="small muted">${i.data.split("-").reverse().join("/")} · ${S.settings.tasseDal&&i.data<S.settings.tasseDal?"tasse già nel saldo iniziale":"tasse "+eur2(tassaDi(i))}</div></div><span class="num">${eur(i.importo)}</span><button class="btn x" data-edit-inc="${i.id}">›</button></div>`).join("")||`<div class="muted">Tocca + per aggiungere il primo incasso.</div>`;
   return out+`</div></div>`;
 }
 function vSpese(){
@@ -239,7 +240,7 @@ function vSpese(){
 function vTasse(){
   const T=tasseStato(), st=S.settings;
   const mov=S.tasse.slice().sort((a,b)=>b.data.localeCompare(a.data));
-  let out=`<h1>Tasse</h1><div class="card mel"><div class="muted small">Fondo tasse</div><div class="big">${eur(T.saldo)}</div><div class="small">accantonati ${eur(T.vers)} · pagati con F24 ${eur(T.f24)}</div></div>
+  let out=`<h1>Tasse</h1><div class="card mel"><div class="muted small">Fondo tasse</div><div class="big">${eur(T.saldo)}</div><div class="small">${T.saldo-T.vers+T.f24?"saldo iniziale "+eur(T.saldo-T.vers+T.f24)+" · ":""}accantonati ${eur(T.vers)} · pagati con F24 ${eur(T.f24)}</div></div>
   <div class="card ${T.arretrato>1?"lime":""}"><div class="muted small">Ancora da accantonare</div><div class="big">${eur(Math.max(0,T.arretrato))}</div>
   <div class="small muted">Su ogni euro incassato: ${anni().map(y=>`${y} ${(aliquota(y)*100).toFixed(1)}%`).join(" · ")}<br>(${st.coeff}% del lordo × imposta + INPS ${String(st.inps).replace(".",",")}%)</div>
   <div class="actions"><button class="btn sm" data-act="accantona">+ Accantonato</button><button class="btn ghost sm" data-act="f24">+ F24 pagato</button></div></div>
@@ -271,6 +272,7 @@ function vAltro(){
     out+=`<div class="card"><h2>Aliquote forfettario</h2><div class="grid2"><div><label>Coefficiente %</label><input inputmode="decimal" data-set="coeff" value="${st.coeff}"></div><div><label>INPS gest. separata %</label><input inputmode="decimal" data-set="inps" value="${String(st.inps).replace(".",",")}"></div></div>
       ${Object.keys(st.imposta).sort().map(y=>`<label>Imposta sostitutiva ${y} %</label><input inputmode="decimal" data-imp="${y}" value="${st.imposta[y]}">`).join("")}
       <div class="grid2"><div><label>Anni successivi %</label><input inputmode="decimal" data-set="impostaDefault" value="${st.impostaDefault}"></div><div><label>Soglia forfettario €</label><input inputmode="decimal" data-set="soglia" value="${st.soglia}"></div></div>
+      <label>Calcola le tasse sugli incassi dal</label><input type="date" data-setdate="tasseDal" value="${st.tasseDal||""}">
       <label>Mesi di tenore nel fondo evenienze</label><input inputmode="numeric" data-set="mesiFondo" value="${st.mesiFondo}"></div>
     <div class="card"><h2>Clienti</h2><div class="list">${S.clienti.map((c,i)=>`<div class="between"><span>${esc(c)}</span><button class="btn x" data-delcli="${i}">✕</button></div>`).join("")}</div><div class="actions"><button class="btn ghost sm" data-act="addcli">+ Cliente</button></div></div>
     <div class="card"><h2>Banca BPER</h2>
@@ -483,6 +485,7 @@ document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
   if(d.vnome){voci().find(v=>v.id===d.vnome).nome=t.value;save()}
   if(d.vimp){voci().find(v=>v.id===d.vimp).importo=num(t.value);save();render()}
   if(d.set){S.settings[d.set]=num(t.value);save();render()}
+  if(d.setdate){S.settings[d.setdate]=t.value;save();render()}
   if(d.imp){S.settings.imposta[d.imp]=num(t.value);save();render()}
   if(d.classifica){const s=S.spese.find(x=>x.id===d.classifica),v=t.value;if(!v)return;
     if(v==="__no")S.spese=S.spese.filter(x=>x!==s);else if(v.startsWith("voce:")){const vo=voci().find(x=>x.id===v.slice(5));s.voceId=vo.id;s.cat=vo.nome;if(vo.match.indexOf(s.desc.toLowerCase().split(" ")[0])<0&&confirm(`Riconoscere in automatico "${s.desc.split(" ").slice(0,2).join(" ")}" come ${vo.nome} la prossima volta?`))vo.match=(vo.match?vo.match+", ":"")+s.desc.toLowerCase().split(" ").slice(0,2).join(" ")}else s.cat=v;save();render()}
