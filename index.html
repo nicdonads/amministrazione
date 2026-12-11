@@ -196,8 +196,14 @@ function vHome(){
     <div class="small">${f>=so?"Hai superato la soglia: parlane subito con il commercialista.":`Margine: <b>${eur(so-f)}</b>${attesi?` · attesi ancora ${eur(attesi)}`:""}`}</div></div>`;
   out+=`<div class="grid2"><div class="card"><div class="muted small">Fisse di ${MESI[+m.slice(5)-1]}</div><div class="big">${pag}/${fisse.length}</div><div class="small muted">pagate</div></div>
     <div class="card"><div class="muted small">Variabili del mese</div><div class="big">${eur(varSp)}</div><div class="small muted">su ${eur(budget)} di budget</div></div></div>`;
+  out+=cardDeposito();
   if(fe)out+=`<div class="card az"><div class="between"><b>${esc(S.progetti[0].nome)}</b><span class="small">${fe.obiettivo?Math.round(fe.saldo/fe.obiettivo*100)+"%":""}</span></div><div class="big">${eur(fe.saldo)}</div><div class="bar"><i style="width:${fe.obiettivo?Math.min(100,fe.saldo/fe.obiettivo*100):0}%"></i></div><div class="small">obiettivo ${eur(fe.obiettivo)}${S.progetti[0].auto?` (${S.settings.mesiFondo} mesi di tenore di vita)`:""}</div></div>`;
   return out;
+}
+function cardDeposito(){
+  const T=tasseStato(),pr=S.progetti.map(p=>[p.nome,fondo(p).saldo]);
+  const tot=T.saldo+pr.reduce((a,x)=>a+x[1],0);
+  return `<div class="card"><div class="muted small">Conto deposito</div><div class="big">${eur(tot)}</div><div class="list" style="margin-top:8px"><div class="between"><span>Tasse accantonate</span><span class="num">${eur(T.saldo)}</span></div>${pr.map(([n,v])=>`<div class="between"><span>${esc(n)}</span><span class="num">${eur(v)}</span></div>`).join("")}</div></div>`;
 }
 function vIncassi(){
   const ys=anni(); if(!ys.includes(anno))anno=ys[ys.length-1];
@@ -261,6 +267,7 @@ function vAltro(){
     out+=`<button class="btn ghost" data-act="addsec">+ Sezione</button>`;
   }
   if(s==="progetti"){
+    out+=cardDeposito();
     S.progetti.forEach(p=>{const f=fondo(p);
       out+=`<div class="card ${p.auto?"az":""}"><div class="between"><b>${esc(p.nome)}</b><span class="small">${f.obiettivo?Math.round(f.saldo/f.obiettivo*100)+"%":""}</span></div><div class="big">${eur(f.saldo)}</div>${f.obiettivo?`<div class="bar"><i style="width:${Math.min(100,f.saldo/f.obiettivo*100)}%"></i></div><div class="small">obiettivo ${eur(f.obiettivo)}${p.auto?` = ${S.settings.mesiFondo} mesi di tenore di vita`:""}</div>`:""}
       <div class="actions"><button class="btn sm" data-pmov="${p.id}" data-segno="1">+ Versa</button><button class="btn ghost sm" data-pmov="${p.id}" data-segno="-1">− Usa</button><button class="btn x sm" data-pset="${p.id}">Modifica</button></div>
