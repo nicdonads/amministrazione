@@ -268,6 +268,8 @@ function vAltro(){
   }
   if(s==="progetti"){
     out+=cardDeposito();
+    {const T=tasseStato();out+=`<div class="card mel"><div class="between"><b>Fondo tasse</b><span class="small">${T.arretrato>1?"mancano "+eur(T.arretrato):"in pari"}</span></div><div class="big">${eur(T.saldo)}</div>
+      <div class="actions"><button class="btn lime sm" data-act="accantona">+ Accantona</button><button class="btn ghost sm" style="color:#fff;border-color:#fff" data-act="f24">− F24 pagato</button><button class="btn x sm" style="color:var(--rosa)" data-go="tasse">Dettaglio</button></div></div>`;}
     S.progetti.forEach(p=>{const f=fondo(p);
       out+=`<div class="card ${p.auto?"az":""}"><div class="between"><b>${esc(p.nome)}</b><span class="small">${f.obiettivo?Math.round(f.saldo/f.obiettivo*100)+"%":""}</span></div><div class="big">${eur(f.saldo)}</div>${f.obiettivo?`<div class="bar"><i style="width:${Math.min(100,f.saldo/f.obiettivo*100)}%"></i></div><div class="small">obiettivo ${eur(f.obiettivo)}${p.auto?` = ${S.settings.mesiFondo} mesi di tenore di vita`:""}</div>`:""}
       <div class="actions"><button class="btn sm" data-pmov="${p.id}" data-segno="1">+ Versa</button><button class="btn ghost sm" data-pmov="${p.id}" data-segno="-1">− Usa</button><button class="btn x sm" data-pset="${p.id}">Modifica</button></div>
