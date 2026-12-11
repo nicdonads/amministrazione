@@ -85,6 +85,8 @@ details summary{cursor:pointer;font-weight:700;padding:4px 0}
    (Console Firebase > Impostazioni progetto > Le tue app > Config). */
 const FIREBASE_CONFIG = null;
 const EMAIL_AUTORIZZATA = "nicholasdonadio.fl@gmail.com";
+const API_URL = "https://amministrazione-nicdonads.vercel.app";
+const SECRET_KEY = "cassa_codice_app";
 
 const SEED = {"incassi": [], "tasse": [], "clienti": [], "tenore": [{"id": "t1", "nome": "Spese casa", "voci": []}]};
 const KEY = "cassa_nic_v1";
@@ -180,7 +182,10 @@ function vHome(){
   const fe=S.progetti[0]?fondo(S.progetti[0]):null, g=giorniDaAggiornamento(), nc=daClassificare();
   const attesi=S.incassi.filter(i=>i.stato==="atteso").reduce((t,i)=>t+i.importo,0);
   let out=`<h1>Ciao Nic</h1>`;
-  if(g===null||g>=7)out+=`<div class="banner"><b>${g===null?"Non hai ancora importato movimenti.":`Non aggiorni da ${g} giorni.`}</b><br>Scarica l'estratto conto da BPER e Revolut e importalo: ci vogliono due minuti.<div class="actions"><button class="btn sm" data-act="import">Importa estratto conto</button></div></div>`;
+  out+=bancaBanner();
+  const ob=S.banca&&S.banca.session?oreDa(S.banca.ultimoSync):null;
+  if(S.banca&&S.banca.session)out+=`<div class="between small muted" style="margin:-4px 4px 12px"><span>BPER aggiornata ${ob===null?"mai":ob<1?"meno di un'ora fa":ob<48?ob+" ore fa":Math.floor(ob/24)+" giorni fa"}</span><button class="btn x sm" data-act="sync">Aggiorna</button></div>`;
+  if(S.banca&&S.banca.session&&S.banca.stato==="AUTHORIZED"&&g!==null&&g>=7&&false)out+=`<div class="banner"><b>${g===null?"Non hai ancora importato movimenti.":`Non aggiorni da ${g} giorni.`}</b><br>Scarica l'estratto conto da BPER e Revolut e importalo: ci vogliono due minuti.<div class="actions"><button class="btn sm" data-act="import">Importa estratto conto</button></div></div>`;
   if(nc)out+=`<div class="banner"><b>${nc} moviment${nc===1?"o":"i"} da classificare.</b><div class="actions"><button class="btn sm" data-go="spese">Classifica</button></div></div>`;
   out+=`<div class="card ${T.arretrato>1?"lime":""}"><div class="muted small">Da mettere nel fondo tasse</div><div class="big">${eur(Math.max(0,T.arretrato))}</div>
     <div class="small muted">${T.arretrato>1?"Tasse maturate sugli incassi e non ancora accantonate.":"Sei in pari con gli accantonamenti."} Fondo tasse: <b>${eur(T.saldo)}</b></div>
@@ -268,6 +273,11 @@ function vAltro(){
       <div class="grid2"><div><label>Anni successivi %</label><input inputmode="decimal" data-set="impostaDefault" value="${st.impostaDefault}"></div><div><label>Soglia forfettario €</label><input inputmode="decimal" data-set="soglia" value="${st.soglia}"></div></div>
       <label>Mesi di tenore nel fondo evenienze</label><input inputmode="numeric" data-set="mesiFondo" value="${st.mesiFondo}"></div>
     <div class="card"><h2>Clienti</h2><div class="list">${S.clienti.map((c,i)=>`<div class="between"><span>${esc(c)}</span><button class="btn x" data-delcli="${i}">✕</button></div>`).join("")}</div><div class="actions"><button class="btn ghost sm" data-act="addcli">+ Cliente</button></div></div>
+    <div class="card"><h2>Banca BPER</h2>
+      <label>Codice dell'app</label><input type="password" id="codice" value="${esc(codiceApp())}" placeholder="Lo stesso che hai messo su Vercel" autocomplete="off">
+      <label>Tipo di conto</label><select data-psu><option value="personal" ${(S.banca&&S.banca.psu)!=="business"?"selected":""}>Personale</option><option value="business" ${(S.banca&&S.banca.psu)==="business"?"selected":""}>Business</option></select>
+      <div class="small muted" style="margin-top:10px">${S.banca&&S.banca.session?`Collegata${S.banca.conti&&S.banca.conti.length?" (conto …"+esc(S.banca.conti.map(c=>c.fine).join(", …"))+")":""} fino al ${new Date(S.banca.validUntil).toLocaleDateString("it-IT")}. Ultimo aggiornamento: ${S.banca.ultimoSync?new Date(S.banca.ultimoSync).toLocaleString("it-IT"):"mai"}.`:"Non collegata."}</div>
+      <div class="actions"><button class="btn sm" data-act="collega">${S.banca&&S.banca.session?"Ricollega":"Collega BPER"}</button>${S.banca&&S.banca.session?`<button class="btn ghost sm" data-act="sync">Aggiorna ora</button>`:""}</div></div>
     <div class="card"><h2>Sincronizzazione</h2><div class="small muted">${!FIREBASE_CONFIG?"Solo su questo dispositivo. Per usarla su telefono e computer serve la config Firebase nel file.":user?`Sincronizzata come ${esc(user.email)}`:"Non hai fatto l'accesso."}</div>${FIREBASE_CONFIG&&!user?`<div class="actions"><button class="btn sm" data-act="login">Accedi con Google</button></div>`:""}</div>
     <div class="card"><h2>Backup</h2><div class="actions"><button class="btn ghost sm" data-act="export">Esporta backup</button><button class="btn ghost sm" data-act="restore">Ripristina backup</button></div></div>`;
   }
@@ -370,16 +380,66 @@ function formImport(){
     el.querySelector("#f-ok").onclick=()=>{const file=el.querySelector("#f-file").files[0];if(!file)return toast("Scegli un file");
       const conto=el.querySelector("#f-conto").value;const r=new FileReader();
       r.onload=()=>{const mov=leggiMovimenti(parseCSV(r.result));if(!mov)return toast("Non riconosco le colonne del file");
+        const n=ingest(mov.map(m=>({...m,k:conto+"|"+m.data+"|"+m.importo+"|"+m.desc.toLowerCase()})),conto);
+        S.ultimoAggiornamento=todayISO();save(true);close();view="spese";render();
+        toast(`${n.nI} incassi, ${n.nF} fisse riconosciute, ${n.nS} da classificare${n.dup?`, ${n.dup} già presenti`:""}`)};
+      r.readAsText(file)}});
+}
+function ingest(mov,conto){
         let nS=0,nI=0,nF=0,dup=0;
-        mov.forEach(m=>{const k=conto+"|"+m.data+"|"+m.importo+"|"+m.desc.toLowerCase();if(S.importati[k]){dup++;return}S.importati[k]=1;
+        mov.forEach(m=>{const k=m.k;if(S.importati[k]){dup++;return}S.importati[k]=1;
           if(m.importo>0){if(conto!=="piva")return;const cli=S.clienti.find(c=>m.desc.toLowerCase().includes(c.toLowerCase()));
             const att=S.incassi.find(i=>i.stato==="atteso"&&Math.abs(i.importo-m.importo)<1&&(!cli||i.cliente===cli));if(att){att.stato="incassato";att.data=m.data;att.desc=m.desc;nI++;return}
             S.incassi.push({id:uid(),data:m.data,cliente:cli||"",importo:m.importo,stato:"incassato",fonte:"import",desc:m.desc});nI++;return}
           const d=m.desc.toLowerCase();const v=voci().find(v=>v.tipo==="fissa"&&v.match&&v.match.split(",").map(x=>x.trim()).filter(Boolean).some(w=>d.includes(w)));
           S.spese.push({id:uid(),data:m.data,desc:m.desc,importo:Math.abs(m.importo),cat:v?(v.nome):"Da classificare",voceId:v?v.id:undefined});v?nF++:nS++});
-        S.ultimoAggiornamento=todayISO();save(true);close();view="spese";render();
-        toast(`${nI} incassi, ${nF} fisse riconosciute, ${nS} da classificare${dup?`, ${dup} già presenti`:""}`)};
-      r.readAsText(file)}});
+        return {nS,nI,nF,dup};
+}
+
+/* ===== banca BPER via Enable Banking ===== */
+function codiceApp(){try{return localStorage.getItem(SECRET_KEY)||""}catch(e){return ""}}
+async function api(path,body){
+  const r=await fetch(API_URL+"/api/"+path,{method:"POST",headers:{"Content-Type":"application/json","X-App-Secret":codiceApp()},body:JSON.stringify(body||{})});
+  const j=await r.json().catch(()=>({error:"Risposta non valida dal server"}));
+  if(!r.ok)throw new Error(j.error||("Errore "+r.status));return j;
+}
+async function collegaBanca(){
+  if(!codiceApp())return toast("Prima inserisci il codice dell'app");
+  try{const r=await api("start",{psu_type:S.banca&&S.banca.psu||"personal"});location.href=r.url}catch(e){toast(e.message)}
+}
+let syncInCorso=false;
+async function syncBanca(manuale){
+  const b=S.banca;if(!b||!b.session||syncInCorso)return;
+  if(b.validUntil&&new Date(b.validUntil)<new Date()){if(manuale)toast("Collegamento scaduto: ricollega BPER");return}
+  syncInCorso=true;
+  try{
+    const from=b.ultimoSync?new Date(new Date(b.ultimoSync)-5*864e5).toISOString().slice(0,10):todayISO().slice(0,8)+"01";
+    const r=await api("tx",{session_id:b.session,date_from:from});
+    if(r.stato!=="AUTHORIZED"){b.stato=r.stato;save();render();if(manuale)toast("BPER va ricollegata");return}
+    if(r.valid_until)b.validUntil=r.valid_until;
+    const n=ingest(r.tx.map(m=>({...m,k:"bper|"+m.id})),"piva");
+    b.ultimoSync=new Date().toISOString();b.stato="AUTHORIZED";S.ultimoAggiornamento=todayISO();save(true);render();
+    const nuovi=n.nI+n.nF+n.nS;
+    if(nuovi||manuale)toast(nuovi?`Da BPER: ${n.nI} entrate, ${n.nF} fisse, ${n.nS} da classificare`:"Nessun movimento nuovo");
+  }catch(e){if(manuale)toast(e.message)}
+  finally{syncInCorso=false}
+}
+async function chiudiCollegamento(code){
+  history.replaceState(null,"",location.pathname);
+  try{const r=await api("finish",{code});
+    S.banca={...(S.banca||{}),session:r.session_id,validUntil:r.valid_until,conti:r.conti,stato:"AUTHORIZED",ultimoSync:null};
+    save();toast("BPER collegata");await syncBanca(true);
+  }catch(e){toast("Collegamento non riuscito: "+e.message)}
+}
+function oreDa(iso){if(!iso)return null;return Math.floor((Date.now()-new Date(iso))/36e5)}
+function giorniA(iso){if(!iso)return null;return Math.ceil((new Date(iso)-Date.now())/864e5)}
+function bancaBanner(){
+  const b=S.banca;
+  if(!b||!b.session)return `<div class="banner"><b>Collega BPER</b> e gli incassi entrano da soli.<div class="actions"><button class="btn sm" data-sub-go="impostazioni">Collega</button></div></div>`;
+  const g=giorniA(b.validUntil);
+  if(b.stato&&b.stato!=="AUTHORIZED"||g!==null&&g<=0)return `<div class="banner"><b>Il collegamento con BPER è scaduto.</b> Finché non lo rinnovi, l'app non vede i movimenti.<div class="actions"><button class="btn sm" data-act="collega">Ricollega BPER</button></div></div>`;
+  if(g!==null&&g<=10)return `<div class="banner"><b>Il collegamento con BPER scade tra ${g} giorn${g===1?"o":"i"}.</b><div class="actions"><button class="btn sm" data-act="collega">Rinnova ora</button></div></div>`;
+  return "";
 }
 
 /* ===== eventi ===== */
@@ -389,6 +449,7 @@ document.addEventListener("click",e=>{
   if(d.go){view=d.go;return render()}
   if(d.anno){anno=d.anno;return render()}
   if(d.sub){sub.altro=d.sub;return render()}
+  if(d.subGo){view="altro";sub.altro=d.subGo;return render()}
   if(d.m){curM=shiftM(curM,+d.m);return render()}
   if(d.editInc)return formIncasso(S.incassi.find(i=>i.id===d.editInc));
   if(d.editSp)return formSpesa(S.spese.find(i=>i.id===d.editSp));
@@ -409,11 +470,15 @@ document.addEventListener("click",e=>{
   if(act==="addproj"){const n=prompt("Nome del progetto");if(n){S.progetti.push({id:uid(),nome:n,auto:false,obiettivo:0,mov:[]});save();render()}return}
   if(act==="addcli"){const n=prompt("Nome del cliente");if(n){S.clienti.push(n.trim());save();render()}return}
   if(act==="login")return login();
+  if(act==="collega")return collegaBanca();
+  if(act==="sync")return syncBanca(true);
   if(act==="export"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:"application/json"}));a.download="cassa-backup-"+todayISO()+".json";a.click();return}
   if(act==="restore"){const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=()=>{const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.v)throw 0;S=x;save();render();toast("Backup ripristinato")}catch(e){toast("File non valido")}};r.readAsText(i.files[0])};i.click()}
 });
 function confirmDel(){return window.confirm?confirm("Eliminare?"):true}
 document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
+  if(t.id==="codice"){try{localStorage.setItem(SECRET_KEY,t.value.trim())}catch(x){}toast("Codice salvato")}
+  if("psu" in d){S.banca={...(S.banca||{}),psu:t.value};save()}
   if(d.secname){S.tenore.find(s=>s.id===d.secname).nome=t.value;save()}
   if(d.vnome){voci().find(v=>v.id===d.vnome).nome=t.value;save()}
   if(d.vimp){voci().find(v=>v.id===d.vimp).importo=num(t.value);save();render()}
@@ -431,6 +496,12 @@ document.getElementById("fab").onclick=fabMenu;
 /* ===== avvio ===== */
 if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 initFirebase();render();
+(function(){const q=new URLSearchParams(location.search);
+  if(q.get("code"))return chiudiCollegamento(q.get("code"));
+  if(q.get("error")){history.replaceState(null,"",location.pathname);return toast("Autorizzazione BPER annullata")}
+  const o=S.banca&&S.banca.session?oreDa(S.banca.ultimoSync):null;if(S.banca&&S.banca.session&&(o===null||o>=1))syncBanca(false);
+})();
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.banca&&S.banca.session&&(oreDa(S.banca.ultimoSync)??99)>=1)syncBanca(false)});
 </script>
 </body>
 </html>
