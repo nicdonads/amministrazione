@@ -288,7 +288,8 @@ function vAltro(){
       <label>Codice dell'app</label><input type="password" id="codice" value="${esc(codiceApp())}" placeholder="Lo stesso che hai messo su Vercel" autocomplete="off">
       <label>Tipo di conto</label><select data-psu><option value="personal" ${(S.banca&&S.banca.psu)!=="business"?"selected":""}>Personale</option><option value="business" ${(S.banca&&S.banca.psu)==="business"?"selected":""}>Business</option></select>
       <div class="small muted" style="margin-top:10px">${S.banca&&S.banca.session?`Collegata${S.banca.conti&&S.banca.conti.length?" (conto …"+esc(S.banca.conti.map(c=>c.fine).join(", …"))+")":""} fino al ${new Date(S.banca.validUntil).toLocaleDateString("it-IT")}. Ultimo aggiornamento: ${S.banca.ultimoSync?new Date(S.banca.ultimoSync).toLocaleString("it-IT"):"mai"}.`:"Non collegata."}</div>
-      <div class="actions"><button class="btn sm" data-act="collega">${S.banca&&S.banca.session?"Ricollega":"Collega BPER"}</button>${S.banca&&S.banca.session?`<button class="btn ghost sm" data-act="sync">Aggiorna ora</button>`:""}</div></div>
+      <div class="actions"><button class="btn sm" data-act="collega">${S.banca&&S.banca.session?"Ricollega":"Collega BPER"}</button>${S.banca&&S.banca.session?`<button class="btn ghost sm" data-act="sync">Aggiorna ora</button><button class="btn ghost sm" data-act="copiacoll">Copia codice collegamento</button>`:""}</div>
+      <details style="margin-top:12px"><summary class="small">Hai collegato BPER da un altro dispositivo?</summary><div class="small muted" style="margin:6px 0">Sull'altro dispositivo premi "Copia codice collegamento", mandatelo (Note, AirDrop) e incollalo qui.</div><div class="row"><input class="grow" id="incollacoll" placeholder="Codice collegamento"><button class="btn sm" data-act="usacoll">Usa</button></div></details></div>
     <div class="card"><h2>Sincronizzazione</h2><div class="small muted">${!FIREBASE_CONFIG?"Solo su questo dispositivo. Per usarla su telefono e computer serve la config Firebase nel file.":user?`Sincronizzata come ${esc(user.email)}`:"Non hai fatto l'accesso."}</div>${FIREBASE_CONFIG&&!user?`<div class="actions"><button class="btn sm" data-act="login">Accedi con Google</button></div>`:""}</div>
     <div class="card"><h2>Backup</h2><div class="actions"><button class="btn ghost sm" data-act="export">Esporta backup</button><button class="btn ghost sm" data-act="restore">Ripristina backup</button></div></div>`;
   }
@@ -483,6 +484,10 @@ document.addEventListener("click",e=>{
   if(act==="login")return login();
   if(act==="collega")return collegaBanca();
   if(act==="sync")return syncBanca(true);
+  if(act==="copiacoll"){const c="BPER1."+btoa(JSON.stringify({s:S.banca.session,v:S.banca.validUntil,c:S.banca.conti||[]}));
+    (navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(()=>toast("Codice copiato"),()=>prompt("Copia questo codice",c));return}
+  if(act==="usacoll"){try{const raw=document.getElementById("incollacoll").value.trim();if(!raw.startsWith("BPER1."))throw 0;const o=JSON.parse(atob(raw.slice(6)));if(!o.s)throw 0;
+    S.banca={...(S.banca||{}),session:o.s,validUntil:o.v,conti:o.c,stato:"AUTHORIZED",ultimoSync:null};save();render();toast("Collegamento importato");syncBanca(true)}catch(e){toast("Codice non valido")}return}
   if(act==="export"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:"application/json"}));a.download="cassa-backup-"+todayISO()+".json";a.click();return}
   if(act==="restore"){const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=()=>{const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.v)throw 0;S=x;save();render();toast("Backup ripristinato")}catch(e){toast("File non valido")}};r.readAsText(i.files[0])};i.click()}
 });
