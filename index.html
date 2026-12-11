@@ -214,7 +214,7 @@ function vIncassi(){
   <div class="card mel"><div class="muted small">Incassato ${anno}</div><div class="big">${eur(tot)}</div><div class="small">tasse stimate ${eur(tas)} · aliquota ${(aliquota(anno)*100).toFixed(1)}% sull'incassato</div></div>
   <div class="card"><h2>Per cliente</h2><div class="list">${Object.entries(perCli).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="between"><span class="ellipsis">${esc(c)}</span><span class="num">${eur(v)}</span></div>`).join("")||`<div class="muted">Nessun incasso.</div>`}</div></div>
   <div class="card"><h2>Movimenti</h2><div class="list">`;
-  out+=lst.map(i=>`<div class="row"><div class="grow"><div class="ellipsis"><b>${esc(i.cliente||"Cliente da abbinare")}</b> ${i.stato==="atteso"?'<span class="tag att">atteso</span>':""}${!i.cliente?' <span class="tag warn">abbina</span>':""}</div><div class="small muted">${i.data.split("-").reverse().join("/")} · ${S.settings.tasseDal&&i.data<S.settings.tasseDal?"tasse già nel saldo iniziale":"tasse "+eur2(tassaDi(i))}</div></div><span class="num">${eur(i.importo)}</span><button class="btn x" data-edit-inc="${i.id}">›</button></div>`).join("")||`<div class="muted">Tocca + per aggiungere il primo incasso.</div>`;
+  out+=lst.map(i=>`<div class="row"><div class="grow"><div class="ellipsis"><b>${esc(i.cliente||"Cliente da abbinare")}</b> ${i.stato==="atteso"?'<span class="tag att">atteso</span>':""}${!i.cliente?' <span class="tag warn">abbina</span>':""}</div><div class="small muted">${i.data.split("-").reverse().join("/")} · ${S.settings.tasseDal&&i.data<S.settings.tasseDal?"tasse già nello storico":"tasse "+eur2(tassaDi(i))}</div></div><span class="num">${eur(i.importo)}</span><button class="btn x" data-edit-inc="${i.id}">›</button></div>`).join("")||`<div class="muted">Tocca + per aggiungere il primo incasso.</div>`;
   return out+`</div></div>`;
 }
 function vSpese(){
@@ -246,7 +246,7 @@ function vSpese(){
 function vTasse(){
   const T=tasseStato(), st=S.settings;
   const mov=S.tasse.slice().sort((a,b)=>b.data.localeCompare(a.data));
-  let out=`<h1>Tasse</h1><div class="card mel"><div class="muted small">Fondo tasse</div><div class="big">${eur(T.saldo)}</div><div class="small">${T.saldo-T.vers+T.f24?"saldo iniziale "+eur(T.saldo-T.vers+T.f24)+" · ":""}accantonati ${eur(T.vers)} · pagati con F24 ${eur(T.f24)}</div></div>
+  let out=`<h1>Tasse</h1><div class="card mel"><div class="muted small">Fondo tasse</div><div class="big">${eur(T.saldo)}</div><div class="small">${T.saldo-T.vers+T.f24?"storico dal file "+eur(T.saldo-T.vers+T.f24)+" · ":""}accantonati ${eur(T.vers)} · pagati con F24 ${eur(T.f24)}</div></div>
   <div class="card ${T.arretrato>1?"lime":""}"><div class="muted small">Ancora da accantonare</div><div class="big">${eur(Math.max(0,T.arretrato))}</div>
   <div class="small muted">Su ogni euro incassato: ${anni().map(y=>`${y} ${(aliquota(y)*100).toFixed(1)}%`).join(" · ")}<br>(${st.coeff}% del lordo × imposta + INPS ${String(st.inps).replace(".",",")}%)</div>
   <div class="actions"><button class="btn sm" data-act="accantona">+ Accantonato</button><button class="btn ghost sm" data-act="f24">+ F24 pagato</button></div></div>
