@@ -187,7 +187,7 @@ function num(v){if(typeof v==="number")return v;v=String(v||"").trim().replace(/
 
 function defaultState(){
   return {v:1,updatedAt:0,
-    settings:{coeff:78,inps:24.48,inpsRid:50,inpsRidFino:2027,imposta:{"2026":5,"2027":15},impostaDefault:15,soglia:85000,mesiFondo:6,tasseDal:"2026-12-01"},
+    settings:{coeff:78,inps:24.48,inpsRid:0,inpsRidFino:2027,prudente:1,imposta:{"2026":5,"2027":15},impostaDefault:15,soglia:85000,mesiFondo:6,tasseDal:"2026-12-01"},
     clienti:SEED.clienti,
     incassi:SEED.incassi,
     tasse:SEED.tasse,
@@ -204,7 +204,7 @@ function carica(){
   if(!S||!S.v)S=joint?jointVuoto():defaultState();
   if(!S||!S.v)S=defaultState();
   if(joint){S.versamenti=S.versamenti||[];S.joint=S.joint||{nic:70,chiara:30}}
-{const st=S.settings;if(st.inpsRid===undefined){if(st.inps===26.07)st.inps=24.48;st.inpsRid=50;st.inpsRidFino=2027}}
+{const st=S.settings;if(st.inpsRid===undefined){if(st.inps===26.07)st.inps=24.48;st.inpsRid=50;st.inpsRidFino=2027}if(!st.prudente){st.inpsRid=0;st.prudente=1}}
 S.tenore.forEach(sx=>sx.voci.forEach(vx=>{if(vx.rate===undefined&&vx.nome==="Quota mensile")vx.rate=true}));
 S.clientiInfo=S.clientiInfo||{};
 {const t=new Date();t.setMonth(t.getMonth()-3);const lim=t.toISOString().slice(0,10);
@@ -241,7 +241,7 @@ function login(){firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthPro
 
 /* ===== calcoli ===== */
 const anni=()=>[...new Set([...S.incassi.map(i=>i.data.slice(0,4)),String(new Date().getFullYear())])].sort();
-function aliquota(y){const st=S.settings,imp=(st.imposta[y]??st.impostaDefault)/100,rid=+y<=(+st.inpsRidFino||0)?(+st.inpsRid||0):0,c=st.inps/100*(1-rid/100);return st.coeff/100*(c+imp*(1-c))}
+function aliquota(y){const st=S.settings,imp=(st.imposta[y]??st.impostaDefault)/100,rid=+y<=(+st.inpsRidFino||0)?(+st.inpsRid||0):0,c=st.inps/100*(1-rid/100);return st.coeff/100*(c+imp)}
 function tassaDi(i){return Math.round(i.importo*aliquota(i.data.slice(0,4))*100)/100}
 const incassati=()=>S.incassi.filter(i=>i.stato==="incassato");
 function fatturatoAnno(y){return incassati().filter(i=>i.data.startsWith(y)).reduce((t,i)=>t+i.importo,0)}
@@ -483,7 +483,7 @@ function vTasse(){
   const mov=S.tasse.slice().sort((a,b)=>b.data.localeCompare(a.data));
   let out=`<h1>Tasse</h1><div class="card"><h2>Fondo tasse</h2><div class="big">${eur(T.saldo)}</div><div class="small">${T.saldo-T.vers+T.f24?"storico dal file "+eur(T.saldo-T.vers+T.f24)+" · ":""}accantonati ${eur(T.vers)} · pagati con F24 ${eur(T.f24)}</div></div>
   <div class="card kc" style="--k:#f5c84b"><div class="muted small">Ancora da accantonare</div><div class="big">${eur(Math.max(0,T.arretrato))}</div>
-  <div class="small muted">Su ogni euro incassato: ${anni().map(y=>`${y} ${(aliquota(y)*100).toFixed(1)}%`).join(" · ")}<br>(${st.coeff}% del lordo × (INPS ${String(st.inps).replace(".",",")}%${+st.inpsRid?" con sgravio "+st.inpsRid+"% fino al "+st.inpsRidFino:""} + imposta sul netto dei contributi))</div>
+  <div class="small muted">Su ogni euro incassato: ${anni().map(y=>`${y} ${(aliquota(y)*100).toFixed(1)}%`).join(" · ")}<br>(${st.coeff}% del lordo × (INPS ${String(st.inps).replace(".",",")}%${+st.inpsRid?" con sgravio "+st.inpsRid+"% fino al "+st.inpsRidFino:""} + imposta). Come il foglio: i contributi non si detraggono, quindi accantoni un po' di più.)</div>
   <div class="actions"><button class="btn sm" data-act="accantona">+ Accantonato</button><button class="btn ghost sm" data-act="f24">+ F24 pagato</button></div></div>
   <div class="card"><h2>Scadenze</h2><div class="list"><div class="between"><span>Saldo anno prima + 1° acconto</span><b>30 giugno</b></div><div class="between"><span>2° acconto</span><b>30 novembre</b></div></div><div class="small muted" style="margin-top:8px">Gli importi esatti li calcola Quickfisco: questa app ti dice solo se hai i soldi da parte.</div></div>
   <div class="card"><h2>Movimenti</h2><div class="list">${mov.map(t=>`<div class="row">${ico(t.nota||(t.tipo==="f24"?"F24":"Accantonamento"),t.tipo==="f24"?"":"in")}<div class="grow"><div class="ellipsis">${esc(t.nota||(t.tipo==="f24"?"F24":"Accantonamento"))}</div><div class="small muted">${t.data.split("-").reverse().join("/")}</div></div><span class="num" style="color:${t.tipo==="f24"?"var(--bad)":"var(--ok)"}">${t.tipo==="f24"?"−":"+"}${eur2(t.importo)}</span><button class="btn x" data-del-tax="${t.id}">✕</button></div>`).join("")}</div></div>`;
