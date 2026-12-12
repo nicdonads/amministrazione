@@ -350,7 +350,7 @@ function vHome(){
   let out=`<h1>Home</h1>`;
   out+=bancaBanner();
   const ncB=nc?`<div class="banner warn row" style="justify-content:space-between"><b>${nc} moviment${nc===1?"o":"i"} da classificare.</b><button class="btn sm" data-go="${S.spese.some(x=>x.cat==='Da classificare')?'spese':'incassi'}" style="flex:none">Classifica</button></div>`:"";
-  if(sal===null)out+=`<div class="glass"><h2 style="margin:0">Netto rimanente</h2><div class="small" style="margin:8px 0">Mi serve il saldo di BPER per calcolarlo.</div><div class="actions"><button class="btn lime sm" data-act="saldo">Inserisci saldo</button></div></div>`;
+  if(sal===null)out+=`<div class="glass"><h2 style="margin:0">Netto rimanente</h2><div class="small" style="margin:8px 0">Mi serve il saldo di BPER per calcolarlo.${S.banca&&S.banca.saldoErr?`<div class="muted" style="margin-top:4px">Lettura automatica: ${esc(S.banca.saldoErr)}</div>`:""}</div><div class="actions"><button class="btn lime sm" data-act="saldo">Inserisci saldo</button></div></div>`;
   else{const ab=Math.abs(disp).toFixed(2).split("."),ii=new Intl.NumberFormat("it-IT",{useGrouping:"always"}).format(+ab[0]);
     out+=`<div class="glass"><div class="between" style="align-items:center"><h2 style="margin:0">Netto rimanente</h2><button class="btn ghost sm" data-act="saldo">Modifica</button></div><div class="heronum" style="${disp<0?"color:var(--bad)":""}">${disp<0?"−":""}${ii}<span class="cents">,${ab[1]}</span> <span class="eurs">€</span></div>${S.banca&&S.banca.session?`<div class="muted small bperline" style="margin:-22px 0 32px;cursor:pointer" data-act="sync"><button class="btn x" style="padding:0;font-size:13px;font-weight:400" data-act="sync">BPER ${ob===null?"mai aggiornata":ob<1?"aggiornata ora":ob<48?ob+" ore fa":Math.floor(ob/24)+" giorni fa"} ↻</button></div>`:""}
 
@@ -801,7 +801,7 @@ async function syncBanca(manuale){
     if(r.valid_until)b.validUntil=r.valid_until;
     const n=ingest(r.tx.map(m=>({...m,k:"bper|"+m.id})),"piva");
     b.ultimoSync=new Date().toISOString();b.stato="AUTHORIZED";S.ultimoAggiornamento=todayISO();
-    try{const sl=await api("saldo",{session_id:b.session});if(sl&&typeof sl.saldo==="number"){b.saldo=sl.saldo;b.saldoAt=new Date().toISOString();b.saldoAuto=true}}catch(e){}
+    try{const sl=await api("saldo",{session_id:b.session});if(sl&&typeof sl.saldo==="number"){b.saldo=sl.saldo;b.saldoAt=new Date().toISOString();b.saldoAuto=true;b.saldoErr=""}else{b.saldoErr="BPER non ha mandato il saldo"}}catch(e){b.saldoErr=e.message||"errore"}
     save(true);render();
     const nuovi=n.nI+n.nF+n.nS;
     if(nuovi||manuale)toast(nuovi?`Da BPER: ${n.nI} entrate, ${n.nF} fisse, ${n.nS} da classificare`:"Nessun movimento nuovo");
