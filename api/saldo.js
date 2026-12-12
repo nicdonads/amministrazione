@@ -1,0 +1,31 @@
+import { eb, guard, fail } from './_eb.js';
+
+// Saldo contabilizzato dei conti della sessione (somma dei conti collegati).
+const ORDINE = ['ITBD', 'CLBD', 'CLAV', 'XPCD', 'OPBD', 'ITAV', 'OPAV', 'PRCD', 'FWAV'];
+
+export default async function handler(req, res) {
+  if (!guard(req, res)) return;
+  try {
+    const { session_id } = req.body || {};
+    if (!session_id) return res.status(400).json({ error: 'Manca la sessione' });
+    const s = await eb('/sessions/' + encodeURIComponent(session_id));
+    if (s.status && s.status !== 'AUTHORIZED') return res.status(200).json({ stato: s.status });
+    let saldo = 0, trovati = 0;
+    const conti = [];
+    for (const uid of s.accounts || []) {
+      const r = await eb('/accounts/' + encodeURIComponent(uid) + '/balances');
+      const lista = (r.balances || []).filter((b) => b.balance_amount && b.balance_amount.amount != null);
+      if (!lista.length) continue;
+      const rank = (b) => { const i = ORDINE.indexOf(String(b.balance_type || '').toUpperCase()); return i < 0 ? 99 : i; };
+      lista.sort((a, b) => rank(a) - rank(b));
+      const b = lista[0];
+      const segno = b.credit_debit_indicator === 'DBIT' ? -1 : 1;
+      const v = segno * parseFloat(b.balance_amount.amount);
+      if (!Number.isFinite(v)) continue;
+      saldo += v; trovati++;
+      conti.push({ tipo: b.balance_type, importo: Math.round(v * 100) / 100 });
+    }
+    if (!trovati) return res.status(200).json({ stato: 'AUTHORIZED', saldo: null });
+    res.status(200).json({ stato: 'AUTHORIZED', saldo: Math.round(saldo * 100) / 100, conti });
+  } catch (e) { fail(res, e); }
+}

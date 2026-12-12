@@ -800,7 +800,9 @@ async function syncBanca(manuale){
     if(r.stato!=="AUTHORIZED"){b.stato=r.stato;save();render();if(manuale)toast("BPER va ricollegata");return}
     if(r.valid_until)b.validUntil=r.valid_until;
     const n=ingest(r.tx.map(m=>({...m,k:"bper|"+m.id})),"piva");
-    b.ultimoSync=new Date().toISOString();b.stato="AUTHORIZED";S.ultimoAggiornamento=todayISO();save(true);render();
+    b.ultimoSync=new Date().toISOString();b.stato="AUTHORIZED";S.ultimoAggiornamento=todayISO();
+    try{const sl=await api("saldo",{session_id:b.session});if(sl&&typeof sl.saldo==="number"){b.saldo=sl.saldo;b.saldoAt=new Date().toISOString();b.saldoAuto=true}}catch(e){}
+    save(true);render();
     const nuovi=n.nI+n.nF+n.nS;
     if(nuovi||manuale)toast(nuovi?`Da BPER: ${n.nI} entrate, ${n.nF} fisse, ${n.nS} da classificare`:"Nessun movimento nuovo");
   }catch(e){if(manuale)toast(e.message)}
