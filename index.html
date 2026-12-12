@@ -359,7 +359,7 @@ function vHome(){
   const ncB=nc?`<div class="banner warn row" style="justify-content:space-between"><b>${nc} moviment${nc===1?"o":"i"} da classificare.</b><button class="btn sm" data-go="${S.spese.some(x=>x.cat==='Da classificare')?'spese':'incassi'}" style="flex:none">Classifica</button></div>`:"";
   if(sal===null)out+=`<div class="glass"><h2 style="margin:0">Netto rimanente</h2><div class="small" style="margin:8px 0">Mi serve il saldo di BPER per calcolarlo.${S.banca&&S.banca.saldoErr?`<div class="muted" style="margin-top:4px">Lettura automatica: ${esc(S.banca.saldoErr)}</div>`:""}</div><div class="actions"><button class="btn lime sm" data-act="saldo">Inserisci saldo</button></div></div>`;
   else{const ab=Math.abs(disp).toFixed(2).split("."),ii=new Intl.NumberFormat("it-IT",{useGrouping:"always"}).format(+ab[0]);
-    out+=`<div class="glass"><div class="between" style="align-items:center"><h2 style="margin:0">Netto rimanente</h2><button class="btn ghost sm" data-act="saldo">Modifica</button></div><div class="heronum" style="${disp<0?"color:var(--bad)":""}">${disp<0?"−":""}${ii}<span class="cents">,${ab[1]}</span> <span class="eurs">€</span></div>${S.banca&&S.banca.session?`<div class="muted small bperline" style="margin:-22px 0 32px;cursor:pointer" data-act="sync"><button class="btn x" style="padding:0;font-size:13px;font-weight:400" data-act="sync">BPER ${ob===null?"mai aggiornata":ob<1?"aggiornata ora":ob<48?ob+" ore fa":Math.floor(ob/24)+" giorni fa"} ↻</button></div>`:""}${tas>0?`<div class="small muted" style="margin:-14px 0 14px;line-height:1.6">Saldo BPER ${eur2(sal)}<br>− tasse da mettere da parte ${eur2(tas)}</div>`:""}
+    out+=`<div class="glass"><div class="between" style="align-items:center"><h2 style="margin:0">Netto rimanente</h2><button class="btn ghost sm" data-act="saldo">Modifica</button></div><div class="heronum" style="${disp<0?"color:var(--bad)":""}">${disp<0?"−":""}${ii}<span class="cents">,${ab[1]}</span> <span class="eurs">€</span></div>${S.banca&&S.banca.session?`<div class="muted small bperline" style="margin:-22px 0 32px;cursor:pointer" data-act="sync"><button class="btn x" style="padding:0;font-size:13px;font-weight:400" data-act="sync">BPER ${ob===null?"mai aggiornata":ob<1?"aggiornata ora":ob<48?ob+" ore fa":Math.floor(ob/24)+" giorni fa"} ↻</button>${S.banca.saldoTipo?` <span style="opacity:.7">· ${/AV$/.test(S.banca.saldoTipo)||S.banca.saldoTipo==="XPCD"?"disponibile":"contabile"}</span>`:""}</div>`:""}${tas>0?`<div class="small muted" style="margin:-14px 0 14px;line-height:1.6">Saldo BPER ${eur2(sal)}<br>− tasse da mettere da parte ${eur2(tas)}</div>`:""}
 
     <div style="margin:0 0 ${homeOpen?"14px":"0"}"><button class="btn ghost sm" style="width:100%" data-act="homeToggle">${homeOpen?"Nascondi dettaglio ▴":"Dettaglio ▾"}</button></div>${homeOpen?boxesMese(m,true):""}</div>`}
   if(sal===null)out+=`<div class="small muted" style="margin:0 4px 8px">${meseLabel(m)}</div>`+boxesMese(m,true);
@@ -609,7 +609,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 00:20</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 00:35</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
@@ -808,7 +808,7 @@ async function syncBanca(manuale){
     if(r.valid_until)b.validUntil=r.valid_until;
     const n=ingest(r.tx.map(m=>({...m,k:"bper|"+m.id})),"piva");
     b.ultimoSync=new Date().toISOString();b.stato="AUTHORIZED";b.syncErr="";S.ultimoAggiornamento=todayISO();
-    try{const sl=await api("saldo",{session_id:b.session,presente:true});if(sl&&typeof sl.saldo==="number"){b.saldo=sl.saldo;b.saldoAt=new Date().toISOString();b.saldoAuto=true;b.saldoErr="";b.syncErr=""}else{b.saldoErr="BPER non ha mandato il saldo"}}catch(e){b.saldoErr=/multiplicity|exceed|rate/i.test(e.message||"")?"BPER ha finito le letture consentite per oggi, riprova domani":(e.message||"errore")}
+    try{const sl=await api("saldo",{session_id:b.session,presente:true});if(sl&&typeof sl.saldo==="number"){b.saldo=sl.saldo;b.saldoAt=new Date().toISOString();b.saldoAuto=true;b.saldoTipo=(sl.conti&&sl.conti[0]&&sl.conti[0].tipo)||"?";b.saldoErr="";b.syncErr=""}else{b.saldoErr="BPER non ha mandato il saldo"}}catch(e){b.saldoErr=/multiplicity|exceed|rate/i.test(e.message||"")?"BPER ha finito le letture consentite per oggi, riprova domani":(e.message||"errore")}
     save(true);render();
     const nuovi=n.nI+n.nF+n.nS;
     if(nuovi||manuale)toast(nuovi?`Da BPER: ${n.nI} entrate, ${n.nF} fisse, ${n.nS} da classificare`:"Nessun movimento nuovo");
@@ -968,7 +968,7 @@ initFirebase();render();
 (function(){const q=new URLSearchParams(location.search);
   if(q.get("code"))return chiudiCollegamento(q.get("code"));
   if(q.get("error")){history.replaceState(null,"",location.pathname);return toast("Autorizzazione BPER annullata")}
-  const o=S.banca&&S.banca.session?oreDa(S.banca.ultimoSync):null;if(S.banca&&S.banca.session&&(o===null||o>=6))syncBanca(false);
+  const o=S.banca&&S.banca.session?oreDa(S.banca.ultimoSync):null;if(S.banca&&S.banca.session&&(o===null||o>=6||(!S.banca.saldoTipo&&o>=0.25)))syncBanca(false);
 })();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.banca&&S.banca.session&&(oreDa(S.banca.ultimoSync)??99)>=6)syncBanca(false)});
 

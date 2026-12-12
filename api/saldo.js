@@ -1,7 +1,8 @@
 import { eb, guard, fail, psu } from './_eb.js';
 
 // Saldo contabilizzato dei conti della sessione (somma dei conti collegati).
-const ORDINE = ['ITBD', 'CLBD', 'CLAV', 'XPCD', 'OPBD', 'ITAV', 'OPAV', 'PRCD', 'FWAV'];
+// Prima il saldo disponibile, poi (se la banca non lo manda) quello contabilizzato.
+const ORDINE = ['ITAV', 'CLAV', 'XPCD', 'FWAV', 'OPAV', 'ITBD', 'CLBD', 'OPBD', 'PRCD'];
 
 export default async function handler(req, res) {
   if (!guard(req, res)) return;
