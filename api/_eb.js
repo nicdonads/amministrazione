@@ -31,6 +31,15 @@ function jwt() {
   return head + '.' + body + '.' + sig;
 }
 
+// Dice alla banca che c'è una persona davanti all'app: evita il limite delle letture "non presidiate".
+export function psu(req) {
+  if (!req.body || !req.body.presente) return {};
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  const h = { 'psu-user-agent': String(req.headers['user-agent'] || 'Mozilla/5.0') };
+  if (ip) h['psu-ip-address'] = ip;
+  return h;
+}
+
 export async function eb(path, opt = {}) {
   const r = await fetch(API + path, {
     ...opt,

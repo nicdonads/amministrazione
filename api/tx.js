@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { eb, guard, fail } from './_eb.js';
+import { eb, guard, fail, psu } from './_eb.js';
 
 // Legge i movimenti contabilizzati di tutti i conti della sessione da date_from in poi.
 export default async function handler(req, res) {
@@ -16,7 +16,7 @@ export default async function handler(req, res) {
       do {
         const q = new URLSearchParams({ date_from: from });
         if (key) q.set('continuation_key', key);
-        const r = await eb('/accounts/' + encodeURIComponent(uid) + '/transactions?' + q);
+        const r = await eb('/accounts/' + encodeURIComponent(uid) + '/transactions?' + q, { headers: psu(req) });
         for (const t of r.transactions || []) {
           if (t.status && t.status !== 'BOOK') continue;
           const amt = parseFloat((t.transaction_amount && t.transaction_amount.amount) || '0');

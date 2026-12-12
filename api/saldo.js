@@ -1,4 +1,4 @@
-import { eb, guard, fail } from './_eb.js';
+import { eb, guard, fail, psu } from './_eb.js';
 
 // Saldo contabilizzato dei conti della sessione (somma dei conti collegati).
 const ORDINE = ['ITBD', 'CLBD', 'CLAV', 'XPCD', 'OPBD', 'ITAV', 'OPAV', 'PRCD', 'FWAV'];
@@ -13,7 +13,7 @@ export default async function handler(req, res) {
     let saldo = 0, trovati = 0;
     const conti = [];
     for (const uid of s.accounts || []) {
-      const r = await eb('/accounts/' + encodeURIComponent(uid) + '/balances');
+      const r = await eb('/accounts/' + encodeURIComponent(uid) + '/balances', { headers: psu(req) });
       const lista = (r.balances || []).filter((b) => b.balance_amount && b.balance_amount.amount != null);
       if (!lista.length) continue;
       const rank = (b) => { const i = ORDINE.indexOf(String(b.balance_type || '').toUpperCase()); return i < 0 ? 99 : i; };
