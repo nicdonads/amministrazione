@@ -187,7 +187,7 @@ function num(v){if(typeof v==="number")return v;v=String(v||"").trim().replace(/
 
 function defaultState(){
   return {v:1,updatedAt:0,
-    settings:{coeff:78,inps:24.48,inpsRid:0,inpsRidFino:2027,prudente:1,imposta:{"2026":5,"2027":15},impostaDefault:15,soglia:85000,mesiFondo:6,tasseDal:"2026-12-01"},
+    settings:{coeff:78,inps:24.48,inpsRid:0,inpsRidFino:2027,prudente:1,sgravio:50,sgravioFino:2027,minimale:18555,fissi:4549.7,imposta:{"2026":5,"2027":15},impostaDefault:15,soglia:85000,mesiFondo:6,tasseDal:"2026-12-01"},
     clienti:SEED.clienti,
     incassi:SEED.incassi,
     tasse:SEED.tasse,
@@ -204,7 +204,7 @@ function carica(){
   if(!S||!S.v)S=joint?jointVuoto():defaultState();
   if(!S||!S.v)S=defaultState();
   if(joint){S.versamenti=S.versamenti||[];S.joint=S.joint||{nic:70,chiara:30}}
-{const st=S.settings;if(st.inpsRid===undefined){if(st.inps===26.07)st.inps=24.48;st.inpsRid=50;st.inpsRidFino=2027}if(!st.prudente){st.inpsRid=0;st.prudente=1}}
+{const st=S.settings;if(st.inpsRid===undefined){if(st.inps===26.07)st.inps=24.48;st.inpsRid=50;st.inpsRidFino=2027}if(!st.prudente){st.inpsRid=0;st.prudente=1}if(st.sgravio===undefined){st.sgravio=50;st.sgravioFino=2027;st.minimale=18555;st.fissi=4549.7}}
 S.tenore.forEach(sx=>sx.voci.forEach(vx=>{if(vx.rate===undefined&&vx.nome==="Quota mensile")vx.rate=true}));
 S.clientiInfo=S.clientiInfo||{};
 {const t=new Date();t.setMonth(t.getMonth()-3);const lim=t.toISOString().slice(0,10);
@@ -245,6 +245,15 @@ function aliquota(y){const st=S.settings,imp=(st.imposta[y]??st.impostaDefault)/
 function tassaDi(i){return Math.round(i.importo*aliquota(i.data.slice(0,4))*100)/100}
 const incassati=()=>S.incassi.filter(i=>i.stato==="incassato");
 function fatturatoAnno(y){return incassati().filter(i=>i.data.startsWith(y)).reduce((t,i)=>t+i.importo,0)}
+function baseAnno(y){const st=S.settings,pr=+st["incPrima"+y];
+  const inc=incassati().filter(i=>i.data.startsWith(y)).reduce((t,i)=>t+i.importo,0)+(isFinite(pr)?pr:0);if(!(inc>0))return null;
+  const rid=+y<=(+st.sgravioFino||0)?(+st.sgravio||0)/100:0,im=(st.imposta[y]??st.impostaDefault)/100,imponibile=inc*st.coeff/100,ecc=Math.max(imponibile-(+st.minimale||0),0),cF=(+st.fissi||0)*(1-rid),cE=ecc*st.inps/100*(1-rid);
+  return {y,inc,imponibile,ecc,cF,cE,im}}
+function calcAnno(y){const b=baseAnno(y);if(!b)return null;const st=S.settings,p=calcAnno(String(+y-1)),cv=st["contrVers"+y],av=st["accVers"+y],ok=v=>v!==undefined&&v!==""&&isFinite(+v);
+  const contrVers=ok(cv)?+cv:b.cF+(p?p.cE:0),accVers=ok(av)?+av:(p?p.imposta:0),imposta=Math.max(b.imponibile-contrVers,0)*b.im,totContr=2*b.cE+b.cF-contrVers,totImp=2*imposta-accVers;
+  return {...b,contrVers,accVers,imposta,totContr,totImp,totale:totContr+totImp}}
+function anniStima(){const st=S.settings,ys=new Set(incassati().map(i=>i.data.slice(0,4)));Object.keys(st).forEach(k=>{if(k.startsWith("incPrima")&&+st[k]>0)ys.add(k.slice(8))});return [...ys].sort()}
+function extraAccantonato(){const T=tasseStato(),R=anniStima().map(calcAnno).filter(Boolean),dovuto=R.reduce((t,r)=>t+r.totale,0),ancora=dovuto-T.f24;return {R,dovuto,ancora,saldo:T.saldo,extra:T.saldo-ancora}}
 function tasseStato(){
   const maturate=incassati().reduce((t,i)=>t+tassaDi(i),0);
   const vers=S.tasse.filter(t=>t.tipo==="versamento").reduce((a,t)=>a+t.importo,0);
@@ -410,7 +419,13 @@ function fondoTasse(){
     btns:`<button class="btn sm" data-act="accantona">+ Versa</button><button class="btn ghost sm" data-act="f24">− Usa</button><button class="btn ghost sm" data-sub-go="impostazioni">Modifica</button>`,
     n:mov.length,rows:mov.map(t=>`<div class="row"><div class="grow"><div class="ellipsis">${esc(t.nota||(t.tipo==="f24"?"F24":"Accantonamento"))}</div><div class="small muted">${t.data.split("-").reverse().join("/")}</div></div><span class="num">${t.tipo==="f24"?"−":"+"}${eur2(t.importo)}</span><button class="btn x" data-del-tax="${t.id}">✕</button></div>`).join("")});
 }
-function progettiCards(){let out=fondoTasse(),k=0;
+function boxExtra(){const E=extraAccantonato(),has=E.R.length>0,st=S.settings,manca=st.incPrima2026===undefined;
+  const rows=E.R.map(r=>`<div class="row"><div class="grow"><div class="ellipsis"><b>${r.y}</b> · incassato ${eur(r.inc)}</div><div class="small muted">contributi ${eur(r.totContr)} · imposta ${eur(r.totImp)}</div></div><span class="num">${eur(r.totale)}</span></div>`).join("");
+  return `<div class="card kc" style="--k:#7bd88f"><div class="between"><span class="muted small">Accantonato in più (stima)</span></div><div class="big">${has?eur(Math.abs(E.extra)):"-"}</div>
+  <div class="small" style="margin-top:8px">${has?(E.extra>=0?`Hai messo da parte ${eur(E.extra)} oltre a quello che ti serve per le tasse.`:`<b>Ti mancano ${eur(-E.extra)}</b> rispetto alle tasse stimate.`)+`<div class="muted">Fondo tasse ${eur(E.saldo)} · tasse ancora da pagare ${eur(Math.max(E.ancora,0))}</div>`:`<div class="muted">Compare quando ci sono incassi.</div>`}${manca?`<div class="muted" style="margin-top:6px">Per il 2026 inserisci in Impostazioni quanto hai incassato fino a novembre, altrimenti la stima è bassa.</div>`:""}</div>
+  <div class="actions"><button class="btn ghost sm" data-sub-go="impostazioni">Modifica dati</button></div>
+  ${rows?`<details style="margin-top:10px"><summary>Calcolo per anno</summary><div class="list">${rows}</div><div class="small muted" style="margin-top:6px">Come il tuo foglio: saldo contributi (fissi + eccedenza) più acconto, imposta sostitutiva più acconto, meno quello già versato.</div></details>`:""}</div>`}
+function progettiCards(){let out=fondoTasse()+boxExtra(),k=0;
   S.progetti.forEach(p=>{const f=fondo(p),col=p.auto?"#6cc8f0":FCOL[k++%FCOL.length];
     out+=fondoBox({nome:p.nome,saldo:f.saldo,col,pct:f.obiettivo?Math.round(f.saldo/f.obiettivo*100)+"%":"",
       mid:f.obiettivo?`<div class="bar"><i style="width:${Math.min(100,f.saldo/f.obiettivo*100)}%"></i></div><div class="small">obiettivo ${eur(f.obiettivo)}${p.auto?` = ${S.settings.mesiFondo} mesi di tenore di vita`:""}</div>`:"",
@@ -531,6 +546,10 @@ function vAltro(){
       
       
       </div>
+    <div class="card"><h2>Stima tasse dell'anno</h2><div class="small muted" style="margin:-4px 0 10px">Serve per il box "Accantonato in più" nel Deposito. Non cambia quanto accantoni per ogni incasso.</div>
+      <div class="grid2"><div><label>Sgravio INPS %</label><input inputmode="decimal" data-set="sgravio" value="${st.sgravio}"></div><div><label>Sgravio fino all'anno</label><input inputmode="numeric" data-set="sgravioFino" value="${st.sgravioFino}"></div></div>
+      <div class="grid2"><div><label>Minimale (imponibile)</label><input inputmode="decimal" data-set="minimale" value="${String(st.minimale).replace(".",",")}"></div><div><label>Contributi fissi annui</label><input inputmode="decimal" data-set="fissi" value="${String(st.fissi).replace(".",",")}"></div></div>
+      ${Object.keys(st.imposta).sort().map(y=>`<div class="small" style="margin-top:12px"><b>${y}</b></div><div class="grid2"><div><label>Incassato prima dell'app</label><input inputmode="decimal" data-set="incPrima${y}" value="${st["incPrima"+y]??""}" placeholder="0"></div><div><label>Contributi già versati nell'anno</label><input inputmode="decimal" data-set="contrVers${y}" value="${st["contrVers"+y]??""}" placeholder="auto"></div></div><label>Acconti imposta versati l'anno prima</label><input inputmode="decimal" data-set="accVers${y}" value="${st["accVers"+y]??""}" placeholder="auto">`).join("")}</div>
     <div class="card"><h2>Categorie di spesa</h2><div class="small muted" style="margin:-4px 0 10px">Servono per classificare le uscite, per i budget e per i prelievi dai fondi. "Da classificare" è fissa.</div>${cats().filter(c=>c!=="Da classificare").map(c=>`<div class="tv-item" style="grid-template-columns:14px 1fr 34px"><i class="cdot" style="background:${catCol(c)}"></i><input value="${esc(c)}" data-catname="${esc(c)}"><button class="btn x" data-delcat="${esc(c)}">✕</button></div>`).join("")}<div class="actions"><button class="btn ghost sm" data-act="addcat">+ Categoria</button></div></div>
     <div class="card"><h2>Banca BPER</h2>
       <label>Codice dell'app</label><input type="password" id="codice" value="${esc(codiceApp())}" placeholder="Lo stesso che hai messo su Vercel" autocomplete="off">
