@@ -210,6 +210,8 @@ function carica(){
 {const st=S.settings;if(st.inpsRid===undefined){if(st.inps===26.07)st.inps=24.48;st.inpsRid=50;st.inpsRidFino=2027}if(!st.prudente){st.inpsRid=0;st.prudente=1}if(st.sgravio===undefined){st.sgravio=50;st.sgravioFino=2027;st.minimale=18555;st.fissi=4549.7}}
 S.tenore.forEach(sx=>sx.voci.forEach(vx=>{if(vx.rate===undefined&&/^quota mensile$|cointest|conto comune|chiara/i.test(vx.nome))vx.rate=true}));
 S.clientiInfo=S.clientiInfo||{};
+S.spunte=S.spunte||[];
+{const man=S.spese.filter(x=>(x.voceId||x.secId)&&x.desc===x.cat);if(man.length){man.forEach(x=>{delete x.parz;x.manuale=true;S.spunte.push(x)});S.spese=S.spese.filter(x=>!man.includes(x));setTimeout(save,0)}}
 if(!joint&&S.settings.puntoZero===undefined)S.settings.puntoZero="2026-12-12";
 {const t=new Date();t.setMonth(t.getMonth()-3);const lim=t.toISOString().slice(0,10);
  S.clienti.forEach(c=>{if(!S.clientiInfo[c]){const li=S.incassi.filter(i=>i.cliente===c).sort((a,b)=>b.data.localeCompare(a.data))[0];const at=!!(li&&li.data>=lim);S.clientiInfo[c]={attivo:at,mensile:at?li.importo:""}}})}
@@ -243,7 +245,7 @@ function initFirebase(){
     user=u;if(unsub)unsub();
     if(u)unsub=db.collection("cassa").doc(u.uid).onSnapshot(doc=>{
       const d=doc.data();
-      if(d&&d.updatedAt>S.updatedAt){S=JSON.parse(d.json);try{localStorage.setItem(KEY,d.json)}catch(e){}render()}
+      if(d&&d.updatedAt>S.updatedAt){S=JSON.parse(d.json);S.spunte=S.spunte||[];try{localStorage.setItem(KEY,d.json)}catch(e){}render()}
       else if(!d||d.updatedAt<S.updatedAt)save();
     });
     render();
@@ -285,6 +287,9 @@ function copertura(){
 const voci=()=>S.tenore.flatMap(s=>s.voci);
 const tenoreTot=()=>voci().reduce((t,v)=>t+(+v.importo||0),0);
 const spMese=m=>S.spese.filter(s=>ym(s.data)===m);
+const spuMese=m=>(S.spunte||[]).filter(s=>ym(s.data)===m);
+const spAll=m=>spMese(m).concat(spuMese(m));
+const nuovaSpunta=(v,sc,data)=>v?{id:uid(),data,desc:v.nome,importo:+v.importo||0,cat:v.nome,voceId:v.id,manuale:true}:{id:uid(),data,desc:sc.nome,importo:sc.voci.filter(x=>x.tipo==="fissa").reduce((t,x)=>t+(+x.importo||0),0),cat:sc.nome,secId:sc.id,manuale:true};
 const cats=()=>S.categorie||CATEGORIE;
 function addCat(n){S.categorie=S.categorie||CATEGORIE.slice();if(!S.categorie.includes(n)){const k=S.categorie.indexOf("Da classificare");S.categorie.splice(k<0?S.categorie.length:k,0,n)}save()}
 const secDi=v=>S.tenore.find(s=>s.voci.includes(v));
@@ -292,7 +297,7 @@ const parole=x=>(x||"").split(",").map(w=>w.trim().toLowerCase()).filter(Boolean
 function versatoVoce(v,m){return spMese(m).filter(s=>s.voceId===v.id).reduce((t,s)=>t+s.importo,0)}
 function restoVoce(v,m){return Math.max(0,(+v.importo||0)-versatoVoce(v,m))}
 function spesaResto(v,data,m){const vs=versatoVoce(v,m);return {id:uid(),data,desc:v.nome,importo:vs>0?restoVoce(v,m):(+v.importo||0),cat:v.nome,voceId:v.id,...(vs>0?{parz:true}:{})}}
-function pagataVoce(v,m){const sc=secDi(v),sp=spMese(m),sec=sp.find(s=>s.secId&&sc&&s.secId===sc.id);if(sec)return sec;
+function pagataVoce(v,m){const sc=secDi(v),sp=spAll(m),sec=sp.find(s=>s.secId&&sc&&s.secId===sc.id);if(sec)return sec;
   const mine=sp.filter(s=>s.voceId===v.id);if(!mine.length)return undefined;
   const full=mine.find(s=>!s.parz);if(full)return full;
   return versatoVoce(v,m)>=(+v.importo||0)-0.005?mine[0]:undefined}
@@ -300,11 +305,11 @@ function fisseMese(m){const seen=new Set();let tot=0,n=0,prev=0,prevN=0,nonPag=0
   voci().filter(v=>v.tipo==="fissa").forEach(v=>{const p=pagataVoce(v,m);
     if(+v.importo>0){prevN++;prev+=+v.importo;if(p)n++;else nonPag+=restoVoce(v,m)}
     spMese(m).filter(s=>s.voceId===v.id).forEach(s=>{if(!seen.has(s)){seen.add(s);tot+=s.importo}});
-    if(p&&p.secId&&!seen.has(p)){seen.add(p);tot+=p.importo}});
+    if(p&&p.secId&&!p.manuale&&!seen.has(p)){seen.add(p);tot+=p.importo}});
   return {tot,n,prev,prevN,nonPag}}
 function bucketSp(s){if(s.voceId){const v=voci().find(x=>x.id===s.voceId),sc=v&&secDi(v);return sc?sc.nome:"Uscite ricorrenti"}
   if(s.secId){const sc=S.tenore.find(x=>x.id===s.secId);return sc?sc.nome:"Uscite ricorrenti"}return s.cat}
-const tolgoSpunta=(s,chiave,id)=>{const m=ym(s.data);S.spese=S.spese.filter(x=>x===s||!(x[chiave]===id&&ym(x.data)===m&&x.desc===x.cat))};
+const tolgoSpunta=(s,chiave,id)=>{const m=ym(s.data);S.spunte=(S.spunte||[]).filter(x=>!(x[chiave]===id&&ym(x.data)===m));S.spese=S.spese.filter(x=>x===s||!(x[chiave]===id&&ym(x.data)===m&&x.desc===x.cat))};
 const eRisp=s=>{const v=s.voceId&&voci().find(x=>x.id===s.voceId);return !!(v&&v.risp)};
 function catMese(m){const sp=spMese(m),by={};
   sp.filter(s=>!s.voceId&&!s.secId).forEach(s=>by[s.cat]=(by[s.cat]||0)+s.importo);
@@ -372,10 +377,10 @@ function vHome(){
   if(sal===null)out+=`<div class="small muted" style="margin:0 4px 8px">${meseLabel(m)}</div>`+boxesMese(m,true);
   out+=ncB;
   const dap0=voci().filter(v=>v.tipo==="fissa"&&+v.importo>0&&!pagataVoce(v,m)&&!(secDi(v)&&secDi(v).annuale)).sort((a,b)=>b.importo-a.importo);
-  const annSec=S.tenore.filter(sc=>sc.annuale&&sc.voci.some(v=>+v.importo>0)&&!spMese(m).find(s=>s.secId===sc.id));
+  const annSec=S.tenore.filter(sc=>sc.annuale&&sc.voci.some(v=>+v.importo>0)&&!spAll(m).find(s=>s.secId===sc.id));
   const dap=[...dap0,...annSec];
   const pagV=voci().filter(v=>v.tipo==="fissa"&&+v.importo>0&&pagataVoce(v,m)&&!(secDi(v)&&secDi(v).annuale));
-  const pagS=S.tenore.filter(sc=>sc.annuale&&sc.voci.some(v=>+v.importo>0)&&spMese(m).find(s=>s.secId===sc.id));
+  const pagS=S.tenore.filter(sc=>sc.annuale&&sc.voci.some(v=>+v.importo>0)&&spAll(m).find(s=>s.secId===sc.id));
   const nPag=pagV.length+pagS.length;
   const pb=on=>`flex:1;border:0;border-radius:99px;padding:9px 12px;font-weight:600;font-size:13px;${on?"background:#fff;color:#141a0a;box-shadow:0 1px 3px rgba(0,0,0,.15)":"background:transparent;color:#6b7366"}`;
   const pillDap=dapOpen?`<div style="display:flex;gap:4px;margin:14px 0 0;padding:4px;border-radius:99px;background:#dfe4d8"><button style="${pb(dapTab==="da")}" data-dtab="da">Da pagare · ${dap.length}</button><button style="${pb(dapTab==="pagate")}" data-dtab="pagate">Pagate · ${nPag}</button></div>`:"";
@@ -499,9 +504,9 @@ function vSpese(){
   }
     out+=`<div class="card white"><div class="between" data-rictog="1" style="align-items:center;cursor:pointer"><div><h2 style="margin:0">Uscite ricorrenti</h2></div><span style="font:600 17px/1.2 var(--title);font-variant-numeric:tabular-nums">${eur(totU)}</span></div><div class="bar" style="height:10px;margin:12px 0 4px"><i style="width:${fx.prev?Math.min(100,Math.max(0,(fx.prev-fx.nonPag)/fx.prev*100)):0}%;background:#141a0a"></i></div><div class="between small muted"><span>Versato ${eur(Math.max(0,fx.prev-fx.nonPag))} su ${eur(fx.prev)}</span><span>${fx.prev?Math.round(Math.max(0,fx.prev-fx.nonPag)/fx.prev*100):0}%</span></div>`;
   S.tenore.forEach(sec=>{const fv=sec.voci.filter(v=>v.tipo==="fissa");if(!uscRic||!fv.length)return;
-    const sp=spMese(m).find(x=>x.secId===sec.id);
+    const sp=spAll(m).find(x=>x.secId===sec.id);
     out+=`<div class="sec-h between"><span><i class="cdot" style="background:${catCol(sec.nome)}"></i>${esc(sec.nome)} <span class="muted num" style="font-weight:400">${eur(fv.reduce((t,v)=>t+(+v.importo||0),0))}</span></span>${sec.match||sec.annuale?`<button class="btn x sm" data-paga-sec="${sec.id}">${sp?"✓ tutta pagata":"Spunta tutta"}</button>`:""}</div><div class="list">`;
-    out+=fv.map(v=>{const p=pagataVoce(v,m),vs=versatoVoce(v,m),part=!p&&vs>0;return `<div class="row"><button class="check ${p?"on":part?"half":""}" data-paga="${v.id}" aria-label="Pagata">${p?"✓":part?"½":""}</button>${ico(v.nome,"",catCol(sec.nome))}<div class="grow" data-vers="${v.id}" style="cursor:pointer"><div class="ellipsis">${esc(v.nome)}</div><div class="small muted ellipsis">${part?`versati ${eur2(vs)} · restano ${eur2(restoVoce(v,m))}`:p&&p.secId?"col bonifico cumulativo":p&&p.desc&&p.desc!==v.nome&&!p.parz?esc(p.desc):esc(sec.nome)}</div></div><span class="num ${p||part?"":"muted"}">${eur2(p?(p.secId?+v.importo:vs):part?vs:+v.importo)}</span></div>`}).join("");
+    out+=fv.map(v=>{const p=pagataVoce(v,m),vs=versatoVoce(v,m),part=!p&&vs>0;return `<div class="row"><button class="check ${p?"on":part?"half":""}" data-paga="${v.id}" aria-label="Pagata">${p?"✓":part?"½":""}</button>${ico(v.nome,"",catCol(sec.nome))}<div class="grow" data-vers="${v.id}" style="cursor:pointer"><div class="ellipsis">${esc(v.nome)}</div><div class="small muted ellipsis">${part?`versati ${eur2(vs)} · restano ${eur2(restoVoce(v,m))}`:p&&p.manuale?"segnata a mano, in attesa del movimento":p&&p.secId?"col bonifico cumulativo":p&&p.desc&&p.desc!==v.nome&&!p.parz?esc(p.desc):esc(sec.nome)}</div></div><span class="num ${p||part?"":"muted"}">${eur2(p?(p.secId||p.manuale?+v.importo:vs):part?vs:+v.importo)}</span></div>`}).join("");
     out+=`</div>`});
   const budgets=voci().filter(v=>v.tipo==="budget");
   const byCat={};varie.filter(s=>s.cat!=="Da classificare").forEach(s=>byCat[s.cat]=(byCat[s.cat]||0)+s.importo);
@@ -624,7 +629,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 05:00</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 05:20</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
@@ -652,7 +657,7 @@ function fabMenu(){
 }
 function opzioniClassifica(){return `<option value="">Scegli…</option><optgroup label="Categorie">${cats().filter(c=>c!=="Da classificare").map(c=>`<option>${esc(c)}</option>`).join("")}</optgroup>${S.tenore.filter(sc=>sc.annuale&&sc.voci.some(v=>v.tipo==="fissa")).map(sc=>`<option value="sec:${sc.id}">${esc(sc.nome)}</option>`).join("")}${S.tenore.map(sc=>{const vv=sc.voci.filter(v=>v.tipo==="fissa");return sc.annuale?"":vv.length?`<optgroup label="Uscite ricorrenti · ${esc(sc.nome)}">${vv.map(v=>`<option value="voce:${v.id}">${esc(v.nome)}</option>`).join("")}</optgroup>`:""}).join("")}<option value="__tasse">Versamento al fondo tasse</option>${S.progetti.length?`<optgroup label="Risparmi · metti da parte in">${S.progetti.map(pr=>`<option value="prog:${pr.id}">${esc(pr.nome)}</option>`).join("")}</optgroup>`:""}<option value="__no">Ignora (giroconto, rimborso…)</option>`}
 function classificaSpesa(s,v){
-    if(v==="__no")S.spese=S.spese.filter(x=>x!==s);else if(v.startsWith("prog:")){const pr=S.progetti.find(x=>x.id===v.slice(5));if(pr){S.spese=S.spese.filter(x=>x!==s);pr.mov.push({id:uid(),importo:Math.abs(s.importo),nota:s.desc,data:s.data});toast("Messo in "+pr.nome)}}else if(v==="__tasse"){S.spese=S.spese.filter(x=>x!==s);S.tasse.push({id:uid(),tipo:"versamento",importo:s.importo,nota:s.desc,data:s.data});toast("Messo nel fondo tasse")}else if(v.startsWith("sec:")){const sc=S.tenore.find(x=>x.id===v.slice(4));if(sc){tolgoSpunta(s,"secId",sc.id);s.secId=sc.id;s.cat=sc.nome;toast(sc.nome+" spuntata")}}else if(v.startsWith("voce:")){const vo=voci().find(x=>x.id===v.slice(5));if(!(vo.rate||/cointest|conto comune|chiara/i.test(vo.nome)))tolgoSpunta(s,"voceId",vo.id);s.voceId=vo.id;s.cat=vo.nome;if(vo.rate||/cointest|conto comune|chiara/i.test(vo.nome))s.parz=true;const kw=s.desc.toLowerCase().split(" ").slice(0,2).join(" ");if(vo.match.indexOf(s.desc.toLowerCase().split(" ")[0])<0)chiedi(`Riconoscere in automatico "${kw}" come ${vo.nome} la prossima volta?`).then(ok=>{if(ok){vo.match=(vo.match?vo.match+", ":"")+kw;save();toast("Regola salvata")}})}else s.cat=v;
+    if(v==="__no")S.spese=S.spese.filter(x=>x!==s);else if(v.startsWith("prog:")){const pr=S.progetti.find(x=>x.id===v.slice(5));if(pr){S.spese=S.spese.filter(x=>x!==s);pr.mov.push({id:uid(),importo:Math.abs(s.importo),nota:s.desc,data:s.data});toast("Messo in "+pr.nome)}}else if(v==="__tasse"){S.spese=S.spese.filter(x=>x!==s);S.tasse.push({id:uid(),tipo:"versamento",importo:s.importo,nota:s.desc,data:s.data});toast("Messo nel fondo tasse")}else if(v.startsWith("sec:")){const sc=S.tenore.find(x=>x.id===v.slice(4));if(sc){tolgoSpunta(s,"secId",sc.id);s.secId=sc.id;s.cat=sc.nome;toast(sc.nome+" spuntata")}}else if(v.startsWith("voce:")){const vo=voci().find(x=>x.id===v.slice(5));if(!(vo.rate||/cointest|conto comune|chiara/i.test(vo.nome)))tolgoSpunta(s,"voceId",vo.id);else S.spunte=(S.spunte||[]).filter(x=>!(x.voceId===vo.id&&ym(x.data)===ym(s.data)));s.voceId=vo.id;s.cat=vo.nome;if(vo.rate||/cointest|conto comune|chiara/i.test(vo.nome))s.parz=true;const kw=s.desc.toLowerCase().split(" ").slice(0,2).join(" ");if(vo.match.indexOf(s.desc.toLowerCase().split(" ")[0])<0)chiedi(`Riconoscere in automatico "${kw}" come ${vo.nome} la prossima volta?`).then(ok=>{if(ok){vo.match=(vo.match?vo.match+", ":"")+kw;save();toast("Regola salvata")}})}else s.cat=v;
 }
 function formSpesa(s){
   const n=!s;s=s||{data:todayISO(),desc:"",importo:"",cat:"Spesa"};
@@ -904,8 +909,10 @@ document.addEventListener("click",e=>{
   if(d.mvsec||d.mvvoce){const dir=+d.dir,arr=d.mvsec?S.tenore:S.tenore.find(x=>x.id===d.sec).voci,id=d.mvsec||d.mvvoce,k=arr.findIndex(x=>x.id===id),n=k+dir;
     if(k>=0&&n>=0&&n<arr.length){[arr[k],arr[n]]=[arr[n],arr[k]];save();render()}return}
   if(d.secmore)return formSezione(S.tenore.find(x=>x.id===d.secmore));
-  if(d.pagaSec){const mz=view==="home"?ym(todayISO()):curM,sc=S.tenore.find(x=>x.id===d.pagaSec),es=spMese(mz).filter(x=>x.secId===sc.id);
-    if(es.length){let tornati=0;es.forEach(x=>{if(x.desc===x.cat)S.spese=S.spese.filter(y=>y!==x);else{delete x.secId;x.cat="Da classificare";tornati++}});if(tornati)toast("Il movimento di BPER è tornato da classificare")}else S.spese.push({id:uid(),data:mz+(mz===ym(todayISO())?todayISO().slice(7):"-01"),desc:sc.nome,importo:sc.voci.filter(v=>v.tipo==="fissa").reduce((t,v)=>t+(+v.importo||0),0),cat:sc.nome,secId:sc.id});
+  if(d.pagaSec){const mz=view==="home"?ym(todayISO()):curM,sc=S.tenore.find(x=>x.id===d.pagaSec),es=spMese(mz).filter(x=>x.secId===sc.id),mn=spuMese(mz).filter(x=>x.secId===sc.id);
+    if(mn.length)S.spunte=S.spunte.filter(x=>!mn.includes(x));
+    else if(es.length){es.forEach(x=>{delete x.secId;x.cat="Da classificare"});toast("Il movimento di BPER è tornato da classificare")}
+    else S.spunte.push(nuovaSpunta(null,sc,mz+(mz===ym(todayISO())?todayISO().slice(7):"-01")));
     save(true);return render()}
   if(d.editInc)return formIncasso(S.incassi.find(i=>i.id===d.editInc));
   if(d.editSp)return formSpesa(S.spese.find(i=>i.id===d.editSp));
@@ -913,8 +920,8 @@ document.addEventListener("click",e=>{
   if(d.paga){const mz=view==="home"?ym(todayISO()):curM,v=voci().find(x=>x.id===d.paga),p=pagataVoce(v,mz);
     if(p&&p.secId)return toast("Pagata col bonifico della sezione: togli la spunta in alto alla sezione");
     if(!p&&versatoVoce(v,mz)>0)return formVersamenti(v,mz);
-    if(p){let tornati=0;spMese(mz).filter(x=>x.voceId===v.id).forEach(x=>{if(x.desc===x.cat)S.spese=S.spese.filter(y=>y!==x);else{delete x.voceId;delete x.parz;x.cat="Da classificare";tornati++}});if(tornati)toast("Il movimento di BPER è tornato da classificare")}else S.spese.push(spesaResto(v,mz+(mz===ym(todayISO())?todayISO().slice(7):"-01"),mz));save(true);return render()}
-  if(d.pagah){const v=voci().find(q=>q.id===d.pagah);if(v&&!pagataVoce(v,ym(todayISO()))){S.spese.push(spesaResto(v,todayISO(),ym(todayISO())));save(true);const y=window.scrollY;render();window.scrollTo(0,y);toast(v.nome+' pagata')}return}
+    if(p){if(p.manuale)S.spunte=S.spunte.filter(x=>x!==p);else{let tornati=0;spMese(mz).filter(x=>x.voceId===v.id).forEach(x=>{delete x.voceId;delete x.parz;x.cat="Da classificare";tornati++});if(tornati)toast("Il movimento di BPER è tornato da classificare")}}else S.spunte.push(nuovaSpunta(v,null,mz+(mz===ym(todayISO())?todayISO().slice(7):"-01")));save(true);return render()}
+  if(d.pagah){const v=voci().find(q=>q.id===d.pagah);if(v&&!pagataVoce(v,ym(todayISO()))){S.spunte.push(nuovaSpunta(v,null,todayISO()));save(true);const y=window.scrollY;render();window.scrollTo(0,y);toast(v.nome+' pagata')}return}
   if(d.vmore)return formVoce(voci().find(v=>v.id===d.vmore));
   if(d.addvoce){S.tenore.find(s=>s.id===d.addvoce).voci.push({id:uid(),nome:"Nuova voce",importo:0,tipo:"fissa",cat:"",match:""});save();return render()}
   if(d.delsec){const s=S.tenore.find(x=>x.id===d.delsec);if(!s.voci.length||confirmDel())S.tenore=S.tenore.filter(x=>x!==s);save();return render()}
@@ -950,14 +957,14 @@ document.addEventListener("click",e=>{
     S.banca={...(S.banca||{}),session:o.s,validUntil:o.v,conti:o.c,stato:"AUTHORIZED",ultimoSync:null};save();render();toast("Collegamento importato");syncBanca(true)}catch(e){toast("Codice non valido")}return}
   if(act==="export"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:"application/json"}));a.download="amministrazione-backup-"+todayISO()+".json";a.click();return}
   if(act==="restoreparz"){const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=()=>{const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.v)throw 0;let nc=0;(x.clienti||[]).forEach(c=>{if(!S.clienti.includes(c)){S.clienti.push(c);nc++}});S.clientiInfo={...(x.clientiInfo||{}),...(S.clientiInfo||{})};if(Array.isArray(x.tenore)&&x.tenore.some(g=>(g.voci||[]).length))S.tenore=x.tenore;save();render();toast(nc+" clienti importati")}catch(e){toast("File non valido")}};r.readAsText(i.files[0])};i.click();return}
-  if(act==="restore"){const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=()=>{const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.v)throw 0;S=x;save();render();toast("Backup ripristinato")}catch(e){toast("File non valido")}};r.readAsText(i.files[0])};i.click()}
+  if(act==="restore"){const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=()=>{const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.v)throw 0;S=x;S.spunte=S.spunte||[];save();render();toast("Backup ripristinato")}catch(e){toast("File non valido")}};r.readAsText(i.files[0])};i.click()}
 });
 function confirmDel(){return true}
 (function(){const st=document.createElement('style');st.textContent='.swr{touch-action:pan-y;user-select:none;-webkit-user-select:none;position:relative}';document.head.appendChild(st);
 let r=null,x0=0,y0=0,dx=0,on=false;
 document.addEventListener('pointerdown',e=>{const t=e.target.closest('.swr');if(!t||e.target.closest('button'))return;r=t;x0=e.clientX;y0=e.clientY;dx=0;on=false});
 document.addEventListener('pointermove',e=>{if(!r)return;const mx=e.clientX-x0,my=e.clientY-y0;if(!on&&Math.abs(mx)>10&&Math.abs(mx)>Math.abs(my))on=true;if(!on)return;dx=Math.max(0,mx);r.style.transition='none';r.style.transform='translateX('+dx+'px)';r.style.opacity=String(1-Math.min(.6,dx/300))});
-function end(){if(!r)return;const t=r;r=null;if(on&&dx>90){const v=voci().find(q=>q.id===t.dataset.swv),m=ym(todayISO());if(v&&!pagataVoce(v,m)){S.spese.push(spesaResto(v,todayISO(),m));save(true);render();toast(v.nome+' pagata');return}}t.style.transition='transform .2s,opacity .2s';t.style.transform='';t.style.opacity=''}
+function end(){if(!r)return;const t=r;r=null;if(on&&dx>90){const v=voci().find(q=>q.id===t.dataset.swv),m=ym(todayISO());if(v&&!pagataVoce(v,m)){S.spunte.push(nuovaSpunta(v,null,todayISO()));save(true);render();toast(v.nome+' pagata');return}}t.style.transition='transform .2s,opacity .2s';t.style.transform='';t.style.opacity=''}
 document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)})();
 document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
   if(d.quota){S.joint.nic=Math.max(0,Math.min(100,num(t.value)||0));save();render();return}
