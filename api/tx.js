@@ -23,7 +23,8 @@ export default async function handler(req, res) {
           const segno = t.credit_debit_indicator === 'DBIT' ? -1 : 1;
           const contro = segno > 0 ? t.debtor && t.debtor.name : t.creditor && t.creditor.name;
           const desc = [contro, ...(t.remittance_information || [])].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
-          const data = t.booking_date || t.value_date || t.transaction_date;
+          // La data vera dell'operazione, non quella in cui la banca la contabilizza.
+          const data = t.transaction_date || t.value_date || t.booking_date;
           const id = t.entry_reference || t.transaction_id ||
             crypto.createHash('sha1').update([uid, data, amt, desc].join('|')).digest('hex').slice(0, 16);
           out.push({ id, data, importo: Math.round(segno * Math.abs(amt) * 100) / 100, desc });
