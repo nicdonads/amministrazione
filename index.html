@@ -959,7 +959,7 @@ initFirebase();render();
 (function(){const q=new URLSearchParams(location.search);
   if(q.get("code"))return chiudiCollegamento(q.get("code"));
   if(q.get("error")){history.replaceState(null,"",location.pathname);return toast("Autorizzazione BPER annullata")}
-  const o=S.banca&&S.banca.session?oreDa(S.banca.ultimoSync):null;if(S.banca&&S.banca.session&&(o===null||o>=1))syncBanca(false);
+  const o=S.banca&&S.banca.session?oreDa(S.banca.ultimoSync):null;if(S.banca&&S.banca.session&&(o===null||o>=1||!S.banca.saldoAuto))syncBanca(false);
 })();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.banca&&S.banca.session&&(oreDa(S.banca.ultimoSync)??99)>=1)syncBanca(false)});
 
