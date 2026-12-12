@@ -341,7 +341,7 @@ function donut(rows,tot){const R=52,C=2*Math.PI*R;let off=0;
   rows.forEach(r=>{const l=r.v/tot*C,d=Math.max(0,l-2.5);g+=`<circle cx="70" cy="70" r="${R}" fill="none" stroke="${r.c}" stroke-width="22" stroke-dasharray="${d} ${C-d}" stroke-dashoffset="${-off}"/>`;off+=l});
   return g+`</g><text x="70" y="66" text-anchor="middle" font-size="11" fill="#8d978a">uscite</text><text x="70" y="86" text-anchor="middle" font-size="17" font-weight="600" fill="#f3f5f0">${eur(tot)}</text></svg>`}
 function stripMesi(){const ms=[];for(let k=5;k>=0;k--)ms.push(shiftM(curM,-k));
-  const vals=ms.map(m=>S.spese.filter(x=>ym(x.data)===m).reduce((t,x)=>t+x.importo,0)),mx=Math.max(...vals,1);
+  const vals=ms.map(m=>S.spese.filter(x=>ym(x.data)===m&&!eRisp(x)).reduce((t,x)=>t+x.importo,0)),mx=Math.max(...vals,1);
   return `<div class="small muted" style="margin:0 4px 8px">${meseLabel(curM)} · uscite degli ultimi 6 mesi</div><div class="mstrip">${ms.map((m,i)=>`<button class="mchip ${m===curM?"on":""}" data-mset="${m}"><i style="height:${Math.max(10,vals[i]/mx*86)}%"></i><span>${MESI[+m.slice(5)-1].slice(0,3)}</span></button>`).join("")}</div>`}
 function ultimi(n){return [...incassati().map(i=>({d:i.data,n:i.cliente||"Da abbinare",sub:"Incasso",v:i.importo,in:1})),...S.spese.map(x=>({d:x.data,n:tc(x.desc),sub:x.cat,k:bucketSp(x),v:-x.importo}))].sort((a,b)=>b.d.localeCompare(a.d)).slice(0,n)}
 function boxesMese(m,act){
@@ -410,9 +410,9 @@ ${o.budget?`<div class="card"><h2>Budget del mese</h2><div class="small muted" s
 function vMese(m){
   const[y,mm]=m.split("-").map(Number),n=new Date(y,mm,0).getDate(),inc=Array(n).fill(0),usc=Array(n).fill(0);
   incassati().filter(i=>ym(i.data)===m).forEach(i=>inc[+i.data.slice(8,10)-1]+=i.importo);
-  spMese(m).forEach(x=>usc[+x.data.slice(8,10)-1]+=x.importo);
+  spMese(m).filter(x=>!eRisp(x)).forEach(x=>usc[+x.data.slice(8,10)-1]+=x.importo);
   const{fx,by}=catMese(m),budgets=voci().filter(v=>v.tipo==="budget"),cl=[...new Set([...budgets.map(b=>b.cat),...Object.keys(by)])];
-  const sm=spMese(m).filter(x=>x.voceId||x.secId);
+  const sm=spMese(m).filter(x=>(x.voceId||x.secId)&&!eRisp(x));
   const secRows0=S.tenore.map(sc=>({n:sc.nome,v:sm.filter(x=>bucketSp(x)===sc.nome).reduce((t,x)=>t+x.importo,0),b:sc.voci.filter(v=>v.tipo==="fissa").reduce((t,v)=>t+(+v.importo||0),0)}));
   const secRows=secRows0,secN=new Set(secRows0.filter(r=>r.v>0||r.b>0).map(r=>r.n));
   const rows=[...secRows,...cl.map(c=>({n:secN.has(c)?c+" · altro":c,v:by[c]||0,b:budgets.filter(x=>x.cat===c).reduce((t,x)=>t+(+x.importo||0),0)}))];
@@ -613,7 +613,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 02:35</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 02:50</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
