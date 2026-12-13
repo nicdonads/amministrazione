@@ -343,8 +343,8 @@ function pagataVoce(v,m){const sc=secDi(v),sp=spAll(m),sec=sp.find(s=>s.secId&&s
 function fisseMese(m){const seen=new Set();let tot=0,n=0,prev=0,prevN=0,nonPag=0;
   voci().filter(v=>v.tipo==="fissa"&&attiva(v,m)).forEach(v=>{const p=pagataVoce(v,m);
     if(+v.importo>0){prevN++;prev+=+v.importo;if(p)n++;else nonPag+=restoVoce(v,m)}
-    spMese(m).filter(s=>s.voceId===v.id).forEach(s=>{if(!seen.has(s)){seen.add(s);tot+=s.importo}});
-    if(p&&p.secId&&!p.manuale&&!seen.has(p)){seen.add(p);tot+=p.importo}});
+    spMese(m).filter(s=>s.voceId===v.id).forEach(s=>{if(!seen.has(s)){seen.add(s);if(!v.risp)tot+=s.importo}});
+    if(p&&p.secId&&!p.manuale&&!seen.has(p)){seen.add(p);if(!v.risp)tot+=p.importo}});
   return {tot,n,prev,prevN,nonPag}}
 function bucketSp(s){if(s.voceId){const v=voci().find(x=>x.id===s.voceId),sc=v&&secDi(v);return sc?sc.nome:"Uscite ricorrenti"}
   if(s.secId){const sc=S.tenore.find(x=>x.id===s.secId);return sc?sc.nome:"Uscite ricorrenti"}return s.cat}
@@ -581,7 +581,7 @@ function vIncassi(){
 function vSpese(){
   const m=curM, sp=spMese(m), varie=sp.filter(s=>!s.voceId&&!s.secId);
   const daCl=S.spese.filter(s=>s.cat==="Da classificare").sort((a,b)=>b.data.localeCompare(a.data));
-  const fx=fisseMese(m),totU=sp.reduce((t,x)=>t+x.importo,0),varU=Math.max(0,totU-fx.tot);
+  const fx=fisseMese(m),totU=sp.filter(x=>!eRisp(x)).reduce((t,x)=>t+x.importo,0),varU=Math.max(0,totU-fx.tot);
   let out=`<h1>Uscite</h1><div class="glass red"><div class="between" style="align-items:center"><h2 style="margin:0">Uscite</h2>${mpillM(m)}</div><div class="heronum sm">${eur(totU)}</div></div>`;
   if(daCl.length){
     out+=`<div class="card alert"><h2>Da classificare</h2><div class="list">`;
@@ -717,7 +717,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 19:24</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 19:41</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
