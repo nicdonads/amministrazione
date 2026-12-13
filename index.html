@@ -513,7 +513,7 @@ function boxExtra(){const E=extraAccantonato(),has=E.R.length>0,st=S.settings,ma
   return `<div class="card kc" style="--k:#7bd88f"><div class="between"><span class="muted small">${has&&E.extra<0?"Mancano (stima)":"Eccedenza (stima)"}</span></div><div class="big">${has?eur(Math.abs(E.extra)):"-"}</div>
   ${manca?`<div class="small muted" style="margin-top:8px">Manca l'incassato 2026 fino a novembre: la stima è bassa.</div>`:""}
   <div class="actions"><button class="btn ghost sm" data-sub-go="impostazioni">Modifica dati</button></div>
-  ${rows?`<details style="margin-top:10px"><summary>Calcolo per anno</summary><div class="list">${rows}</div></details>`:""}</div>`}
+  ${rows?`<details style="margin-top:10px"><summary>Calcolo per anno</summary><div class="list">${rows}<div class="row"><div class="grow"><div class="ellipsis"><b>Minimali ${+E.R[E.R.length-1].y+1}</b></div><div class="small muted">4 rate</div></div><span class="num">${eur(E.R[E.R.length-1].cF)}</span></div><div class="row"><div class="grow"><b>Da coprire col fondo</b></div><span class="num"><b>${eur(E.dovuto)}</b></span></div></div></details>`:""}</div>`}
 function progettiCards(){let out=fondoTasse()+boxExtra(),k=0;
   S.progetti.forEach(p=>{const f=fondo(p),col=p.auto?"#6cc8f0":FCOL[k++%FCOL.length];
     out+=fondoBox({nome:p.nome,saldo:f.saldo,col,pct:f.obiettivo?Math.round(f.saldo/f.obiettivo*100)+"%":"",
@@ -704,7 +704,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 17:40</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 17:46</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
