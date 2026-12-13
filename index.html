@@ -327,14 +327,17 @@ function renderNav(){
   const n=S.spese.filter(s=>s.cat==="Da classificare").length,nI=joint?0:S.incassi.filter(i=>!i.cliente).length;
   document.getElementById("nav").innerHTML=(joint?[["home","Home"],["incassi","Versamenti"],["spese","Uscite"],["altro","Tenore"]]:[["home","Home"],["mov","Movimenti"],["bilancio","Bilancio"],["deposito","Deposito"]]).map(([k,l],ix)=>(ix===2?`<button class="plus" data-plus="1" aria-label="Aggiungi">+</button>`:"")+`<button class="${view===k?"on":""}" data-go="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>${l}${k==="spese"&&n?`<span class="dot">${n}</span>`:k==="incassi"&&nI?`<span class="dot">${nI}</span>`:k==="mov"&&(n+nI)?`<span class="dot">${n+nI}</span>`:""}</button>`).join("");
 }
+let _vk=null;
 function render(){
+  const _y=window.scrollY;
   renderNav();
   const el=document.getElementById("app");
   if(joint&&(view==="bilancio"||view==="deposito"))view="home";
   if(!joint){if(view==="incassi"||view==="spese"){movTab=view==="incassi"?"entrate":"uscite";view="mov"}}
   el.innerHTML=(joint?{home:vHomeJ,incassi:vVersJ,spese:vSpese,altro:vAltro}:{home:vHome,mov:vMov,bilancio:vBilancio,deposito:vDeposito,altro:vAltro})[view]().replace(/^<h1>([^<]*)<\/h1>/,(m,t)=>`<div class="hdr"><h1 style="margin:0">${t}</h1><button class="hbtn" data-menu="1" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON.altro}</svg></button></div>`);
   document.getElementById("fab").style.display="none";
-  window.scrollTo(0,0);
+  const _k=view+"|"+(typeof sub!=="undefined"&&sub?sub.altro:"")+"|"+(typeof movTab!=="undefined"?movTab:"")+"|"+(typeof bilTab!=="undefined"?bilTab:"")+"|"+(typeof curM!=="undefined"?curM:"");
+  if(_k!==_vk){_vk=_k;window.scrollTo(0,0)}else window.scrollTo(0,_y);
 }
 const COL=["#c2f970","#f3f5f0","#9aa591","#6b7366","#d7e3c5","#4a5244","#e6f7b5","#2f352b"];
 const BELL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 004 0"/></svg>';
@@ -630,7 +633,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 05:50</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 06:05</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
