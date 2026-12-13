@@ -10,7 +10,7 @@ export default async function handler(req, res) {
     const s = await eb('/sessions/' + encodeURIComponent(session_id));
     if (s.status && s.status !== 'AUTHORIZED') return res.status(200).json({ stato: s.status, tx: [] });
     const from = /^\d{4}-\d{2}-\d{2}$/.test(date_from || '') ? date_from : new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
-    const out = [];
+    const out = [], attesa = [];
     for (const uid of s.accounts || []) {
       let key = null, giri = 0;
       do {
@@ -18,7 +18,6 @@ export default async function handler(req, res) {
         if (key) q.set('continuation_key', key);
         const r = await eb('/accounts/' + encodeURIComponent(uid) + '/transactions?' + q, { headers: psu(req) });
         for (const t of r.transactions || []) {
-          if (t.status && t.status !== 'BOOK') continue;
           const amt = parseFloat((t.transaction_amount && t.transaction_amount.amount) || '0');
           const segno = t.credit_debit_indicator === 'DBIT' ? -1 : 1;
           const contro = segno > 0 ? t.debtor && t.debtor.name : t.creditor && t.creditor.name;
@@ -27,11 +26,12 @@ export default async function handler(req, res) {
           const data = t.transaction_date || t.value_date || t.booking_date;
           const id = t.entry_reference || t.transaction_id ||
             crypto.createHash('sha1').update([uid, data, amt, desc].join('|')).digest('hex').slice(0, 16);
-          out.push({ id, data, importo: Math.round(segno * Math.abs(amt) * 100) / 100, desc });
+          const rec = { id, data, importo: Math.round(segno * Math.abs(amt) * 100) / 100, desc };
+          if (t.status && t.status !== 'BOOK') attesa.push({ ...rec, stato: t.status }); else out.push(rec);
         }
         key = r.continuation_key || null;
       } while (key && ++giri < 20);
     }
-    res.status(200).json({ stato: 'AUTHORIZED', valid_until: s.access && s.access.valid_until, tx: out });
+    res.status(200).json({ stato: 'AUTHORIZED', valid_until: s.access && s.access.valid_until, tx: out, inAttesa: attesa });
   } catch (e) { fail(res, e); }
 }
