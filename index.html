@@ -497,7 +497,7 @@ function bilancioView(o){
     const it=risItems(d=>anno?d.startsWith(String(annoH)):ym(d)===curM),tot=it.reduce((t,i)=>t+i.imp,0),arr=Array(o.inc.length).fill(0);
     it.forEach(i=>{const k=anno?+i.d.slice(5,7)-1:+i.d.slice(8,10)-1;if(k>=0&&k<arr.length)arr[k]+=i.imp});
     const mesiAtt=arr.filter(v=>v>0).length||1;
-    return `<div class="glass blue">${mseg("Risparmiato")}<div class="big" style="margin:4px 0 8px">${eur(tot)}</div>${anno?`<div class="small muted" style="margin-bottom:14px">${(()=>{const b=baseAnno(annoH);return b&&tot>0?Math.round(tot/b.inc*100)+"% dell'incassato":""})()}</div>`:`<div style="height:14px"></div>`}${seg}${lista(anno?raggruppa(it.map(i=>({n:i.n,v:i.imp}))):it.map(i=>({d:i.d,n:i.n+(i.desc&&i.desc!==i.n?" · "+i.desc:""),v:i.imp})),"#6cc8f0",!anno)}</div>`+(anno?risCards(it,"Nessun risparmio in questo periodo.",true):"")}
+    return `<div class="glass blue">${mseg("Risparmiato")}<div class="big" style="margin:4px 0 8px">${eur(tot)}</div>${anno?`<div class="small muted" style="margin-bottom:14px">${(()=>{const b=baseAnno(annoH);return b&&tot>0?Math.round(tot/b.inc*100)+"% dell'incassato":""})()}</div>`:`<div style="height:14px"></div>`}${seg}${lista(raggruppa(it.map(i=>({n:i.n,v:i.imp}))),"#6cc8f0",false)}</div>`+(anno?risCards(it,"Nessun risparmio in questo periodo.",true):"")}
   if(bilTab==="entrate"){
     const det=(o.det||[]).slice().sort((a,b)=>b.data.localeCompare(a.data)),td=det.reduce((t,i)=>t+i.importo,0),sh=bilDet?det:det.slice(0,8);
     const cli={};det.forEach(i=>{const k=i.cliente||"Da abbinare";cli[k]=(cli[k]||0)+i.importo});
@@ -505,7 +505,7 @@ function bilancioView(o){
     const mm=anno?o.inc.map((v,i)=>({n:MESI[i],v})).filter((x,i)=>String(new Date().getFullYear())!==String(o.titolo)||i<=new Date().getMonth()):[];
     const mmax=Math.max(...mm.map(x=>x.v),1),mesiAtt=o.inc.filter(v=>v>0).length||1;
     const tas=det.reduce((t,i)=>t+i.importo-nettoDi(i),0),net=td-tas;
-    return `<div class="glass">${mseg("Incassato netto")}<div class="big" style="margin:4px 0 8px">${eur(net)}</div><div class="small muted" style="margin-bottom:14px">lordo <b style="color:var(--nero)">${eur(td)}</b>${tas>0?" · tasse "+eur(tas):""}</div>${seg}${lista(anno?raggruppa(det.map(i=>({n:i.cliente||"Da abbinare",v:i.importo}))):det.map(i=>({id:i.id,d:i.data,n:i.cliente||"Da abbinare",v:i.importo})),"#d6f26b",!anno)}</div>`;
+    return `<div class="glass">${mseg("Incassato netto")}<div class="big" style="margin:4px 0 8px">${eur(net)}</div><div class="small muted" style="margin-bottom:14px">lordo <b style="color:var(--nero)">${eur(td)}</b>${tas>0?" · tasse "+eur(tas):""}</div>${seg}${lista(raggruppa(det.map(i=>({n:i.cliente||"Da abbinare",v:i.importo}))),"#d6f26b",false)}</div>`;
   }
   const rows=o.rows.filter(r=>r.v>0||r.b>0).sort((a,b)=>b.v-a.v);rows.forEach(r=>r.c=catCol(r.n));
   const dr=rows.filter(r=>r.v>0), tot=dr.reduce((t,r)=>t+r.v,0);
@@ -527,9 +527,9 @@ function vMese(m){
 }
 function cardAbbina(){const incNo=S.incassi.filter(i=>!i.cliente).sort((a,b)=>b.data.localeCompare(a.data));return incNo.length?`<div class="card alert"><h2>Da abbinare</h2><div class="list">${incNo.map(i=>`<div><div class="between"><span class="ellipsis">${esc(i.desc||"Entrata")}</span><span class="num" style="color:var(--ok)">+${eur2(i.importo)}</span></div><div class="small muted">${i.data.split("-").reverse().join("/")}</div><div class="row" style="margin-top:6px"><select class="grow" data-abbina="${i.id}"><option value="">Di quale cliente?</option>${S.clienti.map(c=>`<option>${esc(c)}</option>`).join("")}<option value="__new">+ Nuovo cliente</option><option value="__cash">Cashback BPER (senza tasse)</option><option value="__no">Non è un incasso (rimuovi)</option></select></div></div>`).join("")}</div></div>`:""}
 function dettMov(){const mese=homeTab==="mese",per=d=>mese?ym(d)===curM:d.startsWith(String(annoH));let rows=[];
-  if(bilTab==="entrate"){if(mese)return "";rows=incassati().filter(i=>per(i.data)).map(i=>({d:i.data,n:i.cliente||"Da abbinare",sub:"",v:i.importo,sg:"+",col:"var(--ok)",ed:`data-edit-inc="${i.id}"`}))}
+  if(bilTab==="entrate"){rows=incassati().filter(i=>per(i.data)).map(i=>({d:i.data,n:i.cliente||"Da abbinare",sub:"",v:i.importo,sg:"+",col:"var(--ok)",ed:`data-edit-inc="${i.id}"`}))}
   else if(bilTab==="uscite")rows=S.spese.filter(x=>per(x.data)&&!eRisp(x)).map(x=>({d:x.data,n:x.desc,sub:x.cat,v:x.importo,sg:"-",col:"",ed:`data-edit-sp="${x.id}"`}));
-  else{if(mese)return "";rows=risItems(per).map(i=>({d:i.d,n:i.n,sub:i.desc&&i.desc!==i.n?i.desc:"",v:i.imp,sg:"",col:"",ed:""}))}
+  else{rows=risItems(per).map(i=>({d:i.d,n:i.n,sub:i.desc&&i.desc!==i.n?i.desc:"",v:i.imp,sg:"",col:"",ed:""}))}
   rows.sort((a,b)=>b.d.localeCompare(a.d));
   return `<div class="card"><div class="between" style="margin-bottom:6px"><h2 style="margin:0">Dettaglio</h2><span class="small muted">${rows.length} moviment${rows.length===1?"o":"i"}</span></div><div class="list">${rows.map(r=>`<div class="row">${ico(r.n,"",catCol(r.sub||r.n))}<div class="grow"><div class="ellipsis">${esc(r.n)}</div><div class="small muted ellipsis">${r.d.split("-").reverse().join("/")}${r.sub?" · "+esc(r.sub):""}</div></div><span class="num" style="${r.col?"color:"+r.col:""}">${r.sg}${eur2(r.v)}</span>${r.ed?`<button class="btn x" ${r.ed}>›</button>`:""}</div>`).join("")||`<div class="muted small">Nessun movimento in questo periodo.</div>`}</div></div>`}
 function vBilancio(){const nU=S.spese.filter(s=>s.cat==="Da classificare").length,nI=S.incassi.filter(i=>!i.cliente).length,mese=homeTab==="mese";
@@ -747,7 +747,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 02:10</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 02:20</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
