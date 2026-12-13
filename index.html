@@ -164,13 +164,16 @@ input[type=date]{width:100%;min-width:0;max-width:100%;box-sizing:border-box;-we
 <main id="app"></main>
 <button class="fab" id="fab" aria-label="Aggiungi">+</button>
 <nav id="nav"></nav>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 /* ===== CONFIGURAZIONE =====
    Lascia null per usare l'app solo su questo dispositivo.
    Per sincronizzare telefono e computer incolla qui la config del progetto Firebase
    (Console Firebase > Impostazioni progetto > Le tue app > Config). */
-const FIREBASE_CONFIG = null;
-const EMAIL_AUTORIZZATE = ["donadionicholas@gmail.com","nicholasdonadio.fl@gmail.com"];
+const FIREBASE_CONFIG = {apiKey:"AIzaSyBDUJO5Ga9i5bZLeOfb4zEDX-UqJPk-JPY",authDomain:"finnifi-d7501.firebaseapp.com",projectId:"finnifi-d7501",storageBucket:"finnifi-d7501.firebasestorage.app",messagingSenderId:"971546942389",appId:"1:971546942389:web:1397420c25a7bf9bb097fc"};
+const EMAIL_AUTORIZZATE = ["nicholasdonadio.fl@gmail.com","chiara.melotti98@gmail.com"];
 const API_URL = "https://amministrazione-omega.vercel.app";
 const SECRET_KEY = "cassa_codice_app";
 
@@ -232,27 +235,56 @@ let dapTab="da",uscRic=false,uscAll=false,dapOpen=false,homeOpen=false,tenOpen={
 let view="home", sub={tasse:"riepilogo",altro:"tenore"}, curM=ym(todayISO()), anno=String(new Date().getFullYear()), homeTab="mese", annoH=String(new Date().getFullYear());
 
 /* ===== salvataggio e sync ===== */
-let db=null,user=null,unsub=null,pushT=null;
+let db=null,user=null,unsub=null,pushT=null,cloudReady=false,authReady=false;
+const cloudDoc=()=>joint?db.collection("joint").doc("main"):db.collection("users").doc(user.uid);
+const haDati=x=>((x.incassi||[]).length+(x.spese||[]).length+(x.tasse||[]).length+(x.versamenti||[]).length)>0;
 function save(touch){
   S.updatedAt=Date.now(); if(touch)S.ultimoAggiornamento=todayISO();
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
-  if(db&&user){clearTimeout(pushT);pushT=setTimeout(()=>db.collection("cassa").doc(user.uid).set({json:JSON.stringify(S),updatedAt:S.updatedAt}),600)}
+  if(db&&user&&cloudReady){clearTimeout(pushT);pushT=setTimeout(()=>cloudDoc().set({json:JSON.stringify(S),updatedAt:S.updatedAt,by:user.email}).catch(()=>toast("Sync cloud non riuscita")),600)}
+}
+function applicaCloud(d){try{localStorage.setItem(KEY,d.json)}catch(e){}carica();render()}
+function syncAttacca(){
+  if(!db||!user)return;if(unsub){unsub();unsub=null}cloudReady=false;let primo=true;
+  unsub=cloudDoc().onSnapshot(doc=>{
+    if(doc.metadata.fromCache&&!doc.exists)return;
+    const d=doc.exists?doc.data():null;
+    if(primo){primo=false;const lk=KEY+"_cloud";let legato=false;try{legato=localStorage.getItem(lk)===user.uid}catch(e){}
+      if(!d){cloudReady=true;try{localStorage.setItem(lk,user.uid)}catch(e){}save();return}
+      let remoto={};try{remoto=JSON.parse(d.json)}catch(e){}
+      let usaCloud;
+      if(legato)usaCloud=d.updatedAt>=(S.updatedAt||0);
+      else if(!haDati(S))usaCloud=true;
+      else if(!haDati(remoto))usaCloud=false;
+      else{usaCloud=confirm("Il cloud ha già dei dati diversi da quelli di questo dispositivo.\n\nOK = usa i dati del cloud (questo dispositivo viene sostituito, ne tengo una copia)\nAnnulla = carica i dati di questo dispositivo nel cloud")}
+      if(usaCloud){if(!legato&&haDati(S)){try{localStorage.setItem(KEY+"_prima_del_cloud_"+Date.now(),JSON.stringify(S))}catch(e){}}
+        cloudReady=true;try{localStorage.setItem(lk,user.uid)}catch(e){}applicaCloud(d)}
+      else{cloudReady=true;try{localStorage.setItem(lk,user.uid)}catch(e){}save()}
+      return}
+    if(d&&d.updatedAt>(S.updatedAt||0))applicaCloud(d);
+  },()=>toast("Sync cloud non riuscita"));
+}
+function aggiornaGate(){
+  let g=document.getElementById("gate"),skip=false;try{skip=localStorage.getItem("finnifi_skip")==="1"}catch(e){}
+  const mostra=!!FIREBASE_CONFIG&&!!window.firebase&&authReady&&!user&&!skip;
+  if(!mostra){if(g)g.remove();return}
+  if(!g){g=document.createElement("div");g.id="gate";g.style.cssText="position:fixed;inset:0;z-index:9999;background:#0b0d0a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:32px;text-align:center";
+    g.innerHTML='<div style="font:700 34px/1 var(--title,inherit);color:#f3f5f0">Finnifi</div><button class="btn lime" data-act="login" style="min-width:240px">Accedi con Google</button><button class="btn ghost sm" data-act="skipLogin">Continua senza accedere</button>';document.body.appendChild(g)}
 }
 function initFirebase(){
-  if(!FIREBASE_CONFIG||!window.firebase)return;
+  if(!FIREBASE_CONFIG||!window.firebase){return}
   firebase.initializeApp(FIREBASE_CONFIG);db=firebase.firestore();
+  firebase.auth().getRedirectResult().catch(()=>{});
   firebase.auth().onAuthStateChanged(u=>{
-    if(u&&!EMAIL_AUTORIZZATE.includes(u.email)){firebase.auth().signOut();toast("Account non autorizzato");return}
-    user=u;if(unsub)unsub();
-    if(u)unsub=db.collection("cassa").doc(u.uid).onSnapshot(doc=>{
-      const d=doc.data();
-      if(d&&d.updatedAt>S.updatedAt){S=JSON.parse(d.json);S.spunte=S.spunte||[];try{localStorage.setItem(KEY,d.json)}catch(e){}render()}
-      else if(!d||d.updatedAt<S.updatedAt)save();
-    });
-    render();
+    authReady=true;
+    if(u&&!EMAIL_AUTORIZZATE.includes((u.email||"").toLowerCase())){firebase.auth().signOut();toast("Account non autorizzato");return}
+    user=u;if(unsub){unsub();unsub=null}cloudReady=false;
+    if(u)syncAttacca();
+    aggiornaGate();render();
   });
 }
-function login(){firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(()=>firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider()))}
+function login(){const pr=new firebase.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:"select_account"});
+  firebase.auth().signInWithPopup(pr).catch(e=>{if(e&&(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"))firebase.auth().signInWithRedirect(pr);else if(e&&e.code!=="auth/popup-closed-by-user"&&e.code!=="auth/cancelled-popup-request")toast("Accesso non riuscito")})}
 
 /* ===== calcoli ===== */
 const anni=()=>[...new Set([...S.incassi.map(i=>i.data.slice(0,4)),String(new Date().getFullYear())])].sort();
@@ -570,6 +602,7 @@ function vAltro(){
   }
   if(s==="impostazioni"){
     const st=S.settings;
+    out+=FIREBASE_CONFIG?`<div class="card"><h2>Account</h2>${user?`<div class="between" style="align-items:center"><div class="ellipsis">${esc(user.email)}</div><button class="btn ghost sm" data-act="logout">Esci</button></div>`:`<button class="btn lime" data-act="login" style="width:100%">Accedi con Google</button>`}</div>`:"";
     out+=`<div class="card"><h2>Aliquote forfettario</h2><label>Punto zero tasse</label><input type="date" data-setdate="puntoZero" value="${st.puntoZero||""}"><div class="small muted" style="margin:4px 0 12px">Gli incassi fino a questa data sono già accantonati: non pesano sul netto rimanente.</div><div class="grid2"><div><label>Coefficiente %</label><input inputmode="decimal" data-set="coeff" value="${st.coeff}"></div><div><label>INPS commercianti %</label><input inputmode="decimal" data-set="inps" value="${String(st.inps).replace(".",",")}"></div></div>
       <div class="grid2"><div><label>Sgravio contributivo %</label><input inputmode="decimal" data-set="inpsRid" value="${st.inpsRid}"></div><div><label>Sgravio fino all'anno</label><input inputmode="numeric" data-set="inpsRidFino" value="${st.inpsRidFino}"></div></div>
       ${Object.keys(st.imposta).sort().map(y=>`<label>Imposta sostitutiva ${y} %</label><input inputmode="decimal" data-imp="${y}" value="${st.imposta[y]}">`).join("")}
@@ -626,20 +659,20 @@ function formVers(x){
   });
 }
 function quoteHtml(){const q=quoteJ(),t=tenoreTot();return `<div class="card"><h2>Come dividete il tenore di vita</h2><div class="small muted" style="margin:-4px 0 12px">Il totale mensile del conto cointestato è la somma delle uscite ricorrenti (${eur2(t)}). Ognuno versa la propria quota.</div><label>Quota di Nic %</label><input inputmode="decimal" data-quota="1" value="${q.nic}"><div class="row" style="margin-top:12px"><div class="grow"><b>Nic</b> ${q.nic}%</div><span class="num">${eur2(t*q.nic/100)}</span></div><div class="row"><div class="grow"><b>Chiara</b> ${q.chiara}%</div><span class="num">${eur2(t*q.chiara/100)}</span></div></div>`}
-function setProf(j){if(j===joint)return;save();joint=j;try{localStorage.setItem(PROF,j?"joint":"pers")}catch(e){}carica();view="home";sub.altro="tenore";curM=ym(todayISO());render();toast(j?"Conto cointestato":"Profilo personale")}
+function setProf(j){if(j===joint)return;save();joint=j;try{localStorage.setItem(PROF,j?"joint":"pers")}catch(e){}carica();syncAttacca();view="home";sub.altro="tenore";curM=ym(todayISO());render();toast(j?"Conto cointestato":"Profilo personale")}
 function openMenu(){
   const bg=document.createElement("div");bg.className="side-bg";
   const items=joint?[["tenore","Tenore di vita"],["impostazioni","Quote"]]:[["tenore","Tenore di vita"],["clienti","Clienti"],["impostazioni","Impostazioni"]];
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 06:45</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 11:30</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
 function formProfilo(){
   sheet(`<h2>Profilo</h2><div class="list"><div><button class="btn ${joint?"ghost":""}" style="width:100%" data-pf="p">Personale · Nic</button></div><div><button class="btn ${joint?"":"ghost"}" style="width:100%" data-pf="j">Cointestato · Nic e Chiara</button></div></div><div class="small muted" style="margin-top:10px">I due profili hanno dati separati. Il cointestato non ha partita IVA né tasse.</div>`,(el,close)=>{
-    el.querySelectorAll("[data-pf]").forEach(b=>b.onclick=()=>{const j=b.dataset.pf==="j";close();if(j===joint)return;save();joint=j;try{localStorage.setItem(PROF,j?"joint":"pers")}catch(e){}carica();view="home";sub.altro="tenore";curM=ym(todayISO());render();toast(j?"Conto cointestato":"Profilo personale")})});
+    el.querySelectorAll("[data-pf]").forEach(b=>b.onclick=()=>{const j=b.dataset.pf==="j";close();if(j===joint)return;save();joint=j;try{localStorage.setItem(PROF,j?"joint":"pers")}catch(e){}carica();syncAttacca();view="home";sub.altro="tenore";curM=ym(todayISO());render();toast(j?"Conto cointestato":"Profilo personale")})});
 }
 function sheet(html,onMount){
   const bg=document.createElement("div");bg.className="sheet-bg";bg.innerHTML=`<div class="sheet">${html}</div>`;
@@ -954,6 +987,8 @@ document.addEventListener("click",e=>{
   if(act==="addcli"){ask("Nome del cliente").then(n=>{if(n){S.clienti.push(n.trim());save();render()}});return}
   if(act==="simtasse"){const a=tasseStato().arretrato;const imp=Math.ceil(Math.max(a,0)+25);ingest([{k:"sim"+uid(),data:todayISO(),desc:"TASSE FATTURE DICEMBRE",importo:-imp}]);save();render();toast(a>1?"Bonifico letto: tasse coperte, "+eur(imp-a)+" nelle evenienze":"Tasse già coperte: "+eur(imp)+" nelle evenienze");return}
   if(act==="login")return login();
+  if(act==="skipLogin"){try{localStorage.setItem("finnifi_skip","1")}catch(e){}return aggiornaGate()}
+  if(act==="logout"){if(confirm("Esco dall'account? I dati restano su questo dispositivo."))firebase.auth().signOut().then(()=>{try{localStorage.removeItem("finnifi_skip")}catch(e){}});return}
   if(act==="collega")return collegaBanca();
   if(act==="sync")return syncBanca(true);
   if(act==="copiacoll"){const c="BPER1."+btoa(JSON.stringify({s:S.banca.session,v:S.banca.validUntil,c:S.banca.conti||[]}));
