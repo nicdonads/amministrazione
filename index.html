@@ -545,8 +545,10 @@ function cardDeposito(){
   return `<div class="glass"><h2 style="margin:0">Conto deposito</h2><div class="heronum sm">${eur(tot)}</div></div>`;
 }
 function risItems(match){const out=[];
-  S.progetti.forEach(p=>{const fy={};p.mov.forEach(x=>{if(x.importo>0&&/\(dal file\)/.test(x.nota||"")){const y=x.data.slice(0,4);fy[y]=(fy[y]||0)+x.importo}else if(x.importo>0&&match(x.data))out.push({d:x.data,n:p.nome,desc:x.nota||"Versamento",imp:x.importo})});
-    Object.entries(fy).forEach(([y,t])=>{for(let m=1;m<=11;m++){const d=y+"-"+String(m).padStart(2,"0")+"-15";if(match(d))out.push({d,n:p.nome,desc:"Media mensile",imp:Math.round(t/11*100)/100})}})});
+  S.progetti.forEach(p=>{const fy={},neg={},mine=[];p.mov.forEach(x=>{if(/\(dal file\)/.test(x.nota||"")){const y=x.data.slice(0,4);fy[y]=(fy[y]||0)+x.importo}else if(x.importo>0){if(match(x.data)){const o={d:x.data,n:p.nome,desc:x.nota||"Versamento",imp:x.importo};out.push(o);mine.push(o)}}else if(x.importo<0){const k=x.data.slice(0,7);neg[k]=(neg[k]||0)-x.importo}});
+    Object.entries(fy).forEach(([y,t])=>{for(let m=1;m<=11;m++){const d=y+"-"+String(m).padStart(2,"0")+"-15";if(match(d))out.push({d,n:p.nome,desc:"Media mensile",imp:Math.max(0,Math.round(t/11*100)/100)})}});
+    Object.entries(neg).forEach(([k,t])=>{mine.filter(o=>o.d.slice(0,7)===k).sort((a,b)=>b.imp-a.imp).forEach(o=>{const c=Math.min(o.imp,t);o.imp=Math.round((o.imp-c)*100)/100;t-=c})});
+    for(let i=out.length-1;i>=0;i--)if(!(out[i].imp>0))out.splice(i,1)});
   S.spese.filter(x=>eRisp(x)&&!x.progMov&&match(x.data)).forEach(x=>{const v=voci().find(q=>q.id===x.voceId),sc=v&&secDi(v);out.push({d:x.data,n:v?v.nome:(sc?sc.nome:"Risparmi"),desc:"",imp:x.importo})});
   return out.sort((a,b)=>b.d.localeCompare(a.d))}
 function risCards(items,vuoto,soloDett){const by={};items.forEach(i=>by[i.n]=(by[i.n]||0)+i.imp);const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]),tot=items.reduce((t,i)=>t+i.imp,0);
@@ -715,7 +717,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 19:12</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 19:24</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
