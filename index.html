@@ -444,14 +444,20 @@ function chartBars(inc,usc,lab){
   return g+"</svg>";
 }
 function chartAnno(inc,usc){return chartBars(inc,usc,MESI.map(m=>m[0].toUpperCase()))}
-function chartBar1(v,lab,col){const n=v.length,W=340,H=120,max=Math.max(...v,1),gw=W/n,bw=Math.max(5,Math.min(18,gw-6));
-  let g=`<svg viewBox="0 0 ${W} ${H+18}" style="width:100%;display:block" role="img">`;
-  for(let i=0;i<n;i++){const x=i*gw+(gw-bw)/2,h=v[i]/max*H;g+=`<rect x="${x}" y="${H-h}" width="${bw}" height="${Math.max(h,0)}" rx="${Math.min(5,bw/2)}" fill="${col}"/>`+(lab[i]?`<text x="${i*gw+gw/2}" y="${H+13}" text-anchor="middle" font-size="10" fill="#8d978a">${lab[i]}</text>`:"")}
+function chartBar1(v,lab,col){const n=v.length,W=340,T=16,H=120,max=Math.max(...v,1),gw=W/n,bw=Math.max(5,Math.min(18,gw-6)),nz=v.filter(x=>x>0).length,show=nz>0&&nz<=7,mese=n>12;
+  const fm=x=>x>=1000?(x/1000).toFixed(1).replace(".",",").replace(",0","")+"k":String(Math.round(x));
+  let g=`<svg viewBox="0 0 ${W} ${T+H+18}" style="width:100%;display:block" role="img">`,last=-9;
+  for(let i=0;i<n;i++){const x=i*gw+(gw-bw)/2,h=v[i]/max*H,cx=i*gw+gw/2,ax=Math.min(W-14,Math.max(14,cx));
+    g+=`<rect x="${x}" y="${T+H-h}" width="${bw}" height="${Math.max(h,0)}" rx="${Math.min(5,bw/2)}" fill="${col}"/>`;
+    if(show&&v[i]>0)g+=`<text x="${ax}" y="${T+H-h-4}" text-anchor="middle" font-size="10" font-weight="600" fill="#f3f5f0">${fm(v[i])}</text>`;
+    const t=(show&&v[i]>0&&mese)?(i-last>=2?String(i+1):""):(lab[i]&&!(show&&mese&&v.some((q,k)=>q>0&&Math.abs(k-i)<3))?lab[i]:"");
+    if(show&&v[i]>0&&mese&&i-last>=2)last=i;
+    if(t)g+=`<text x="${ax}" y="${T+H+13}" text-anchor="middle" font-size="10" fill="${show&&v[i]>0&&mese?"#f3f5f0":"#8d978a"}">${t}</text>`}
   return g+"</svg>"}
 function bilancioView(o){
   const ti=o.inc.reduce((a,b)=>a+b,0), tu=o.usc.reduce((a,b)=>a+b,0),anno=o.nav==="ya";
   const mseg=(et)=>`<div class="between" style="margin-bottom:12px"><span class="muted small">${et}</span><span class="mseg"><button class="${homeTab==="mese"?"on":""}" data-ht="mese">Mese</button><button class="${homeTab==="anno"?"on":""}" data-ht="anno">Anno</button></span></div>`;
-  const nav=`<div class="monthnav"><button class="btn ghost sm" data-${o.nav}="-1">‹</button><b>${o.titolo}</b><button class="btn ghost sm" data-${o.nav}="1">›</button></div>`;
+  const nav=`<div style="display:flex;justify-content:center;margin:2px 0 12px"><span class="mpill"><button data-${o.nav}="-1" aria-label="Periodo prima"><svg width="9" height="14" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 1.5 2 7l5 5.5"/></svg></button><b style="min-width:120px">${o.titolo}</b><button data-${o.nav}="1" aria-label="Periodo dopo"><svg width="9" height="14" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 1.5 7 7l-5 5.5"/></svg></button></span></div>`;
   if(bilTab==="entrate"){
     const det=(o.det||[]).slice().sort((a,b)=>b.data.localeCompare(a.data)),td=det.reduce((t,i)=>t+i.importo,0),sh=bilDet?det:det.slice(0,8);
     const cli={};det.forEach(i=>{const k=i.cliente||"Da abbinare";cli[k]=(cli[k]||0)+i.importo});
@@ -459,7 +465,7 @@ function bilancioView(o){
     const mm=anno?o.inc.map((v,i)=>({n:MESI[i],v})).filter((x,i)=>String(new Date().getFullYear())!==String(o.titolo)||i<=new Date().getMonth()):[];
     const mmax=Math.max(...mm.map(x=>x.v),1),mesiAtt=o.inc.filter(v=>v>0).length||1;
     const tas=det.reduce((t,i)=>t+tassaDi(i),0),net=td-tas;
-    return `<div class="glass">${mseg("Entrata netta")}${nav}<div class="big" style="margin:4px 0 8px">${eur(net)}</div><div class="small muted" style="margin-bottom:12px">lordo <b style="color:var(--nero)">${eur(td)}</b> · tasse ${eur(tas)} · ${det.length} ${det.length===1?"incasso":"incassi"}${anno?" · netto medio "+eur(net/mesiAtt)+" al mese":""}</div>${chartBar1(o.inc,o.lab,"#f3f5f0")}</div>
+    return `<div class="glass">${mseg("Incassato netto")}${nav}<div class="big" style="margin:4px 0 8px">${eur(net)}</div>${tas>0||anno?`<div class="small muted" style="margin-bottom:12px">${tas>0?"lordo <b style=\"color:var(--nero)\">"+eur(td)+"</b> · tasse "+eur(tas):""}${tas>0&&anno?" · ":""}${anno?"media "+eur(net/mesiAtt)+" al mese":""}</div>`:""}${chartBar1(o.inc,o.lab,"#f3f5f0")}</div>
     ${anno?`<div class="card white"><h2>Mese per mese</h2><div class="list">${mm.map(x=>`<div style="margin:10px 0"><div class="between"><span>${x.n[0].toUpperCase()+x.n.slice(1)}</span><b class="num" style="${x.v?"":"color:var(--muted)"}">${eur(x.v)}</b></div><div class="bar" style="height:10px;margin:6px 0 0"><i style="width:${x.v?Math.max(2,x.v/mmax*100):0}%;background:#141a0a"></i></div></div>`).join("")}</div></div>`:""}
     <div class="card"><h2>Per cliente</h2>${cr.map(([n,v])=>`<div style="margin:14px 0"><div class="between"><span><i class="cdot" style="background:${catCol(n)}"></i>${esc(n)}</span><b class="num">${eur(v)} <span class="muted" style="font-weight:400">${Math.round(v/(td||1)*100)}%</span></b></div><div class="bar" style="height:12px;margin:7px 0 0"><i style="width:${Math.max(2,v/cmax*100)}%;background:${catCol(n)}"></i></div></div>`).join("")||`<div class="muted small">Nessun incasso in questo periodo.</div>`}</div>
     <div class="card"><h2>Dettaglio incassi</h2><div class="small muted" style="margin:-4px 0 6px">${det.length} ${det.length===1?"incasso":"incassi"} · ${eur(td)}</div><div class="list">${sh.map(i=>`<div class="row">${ico(i.cliente||"?","",catCol(i.cliente||"?"))}<div class="grow"><div class="ellipsis"><b>${esc(i.cliente||"Cliente da abbinare")}</b></div><div class="small muted">${i.data.split("-").reverse().join("/")} · ${Math.round(i.importo/(td||1)*100)}% ${o.per}</div></div><span class="num" style="color:var(--ok)">+${eur(i.importo)}</span><button class="btn x" data-edit-inc="${i.id}">›</button></div>`).join("")||`<div class="muted small">Nessun incasso in questo periodo.</div>`}</div>${det.length>8?`<div class="actions"><button class="btn ghost sm" data-bildet="1">${bilDet?"Mostra meno":"Mostra tutti ("+det.length+")"}</button></div>`:""}</div>`;
@@ -472,7 +478,7 @@ ${o.budget?`<div class="card"><h2>Budget del mese</h2><div class="small muted" s
 }
 function vMese(m){
   const[y,mm]=m.split("-").map(Number),n=new Date(y,mm,0).getDate(),inc=Array(n).fill(0),usc=Array(n).fill(0);
-  incassati().filter(i=>ym(i.data)===m).forEach(i=>inc[+i.data.slice(8,10)-1]+=i.importo);
+  incassati().filter(i=>ym(i.data)===m).forEach(i=>inc[+i.data.slice(8,10)-1]+=i.importo-tassaDi(i));
   spMese(m).filter(x=>!eRisp(x)).forEach(x=>usc[+x.data.slice(8,10)-1]+=x.importo);
   const{fx,by}=catMese(m),budgets=voci().filter(v=>v.tipo==="budget"),cl=[...new Set([...budgets.map(b=>b.cat),...Object.keys(by)])];
   const sm=spMese(m).filter(x=>(x.voceId||x.secId)&&!eRisp(x));
@@ -510,7 +516,7 @@ function progettiCards(){let out=fondoTasse()+boxExtra(),k=0;
 function vDeposito(){return `<h1>Deposito</h1>`+cardDeposito()+progettiCards()}
 function vAnno(){
   const y=annoH, inc=Array(12).fill(0), usc=Array(12).fill(0), by={};
-  incassati().filter(i=>i.data.startsWith(y)).forEach(i=>inc[+i.data.slice(5,7)-1]+=i.importo);
+  incassati().filter(i=>i.data.startsWith(y)).forEach(i=>inc[+i.data.slice(5,7)-1]+=i.importo-tassaDi(i));
   S.spese.filter(s=>s.data.startsWith(y)).forEach(s=>{usc[+s.data.slice(5,7)-1]+=s.importo;const k0=bucketSp(s),k=(!(s.voceId||s.secId)&&S.tenore.some(x=>x.nome===s.cat&&x.voci.some(v=>v.tipo==="fissa")))?s.cat+" · altro":k0;by[k]=(by[k]||0)+s.importo});
   const nm=usc.filter(x=>x>0).length||1;
   return bilancioView({nav:"ya",titolo:y,inc,usc,lab:MESI.map(m=>m[0].toUpperCase()),rows:Object.entries(by).map(([n,v])=>({n,v,b:0})),den:nm,unit:"al mese",det:incassati().filter(i=>i.data.startsWith(y)),per:"dell'anno",budget:false});
@@ -677,7 +683,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 13:50</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 14:05</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
