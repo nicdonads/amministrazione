@@ -503,8 +503,10 @@ const FCOL=["#b79cff","#ff9ec0","#7bd88f","#ffb27a"];
 function fondoBox(o){return `<div class="card kc" style="--k:${o.col}"><div class="between"><span class="muted small">${esc(o.nome)}</span>${o.pct?`<span class="small">${o.pct}</span>`:""}</div><div class="big">${eur(o.saldo)}</div>${o.mid||""}<div class="actions">${o.btns}</div><details style="margin-top:10px"><summary>Movimenti (${o.n})</summary><div class="list">${o.rows||""}</div></details></div>`}
 function fondoTasse(){
   const T=tasseStato(),arr=Math.max(0,T.arretrato),mov=S.tasse.slice().sort((a,b)=>b.data.localeCompare(a.data));
-  return fondoBox({nome:"Fondo tasse",saldo:T.saldo,col:"#f5c84b",
-    mid:arr>1?`<div class="small" style="margin-top:8px"><b>Ancora da mettere da parte: ${eur(arr)}</b></div>`:"",
+  const E=extraAccantonato(),tg=Math.max(E.ancora,0),sl=Math.max(T.saldo,0),tot=Math.max(tg,sl,1),over=sl>tg;
+  const barra=E.R.length&&tg>0?`<div class="bar tbar" style="position:relative;display:flex;overflow:hidden"><i style="width:${Math.min(sl,tg)/tot*100}%;border-radius:0"></i>${over?`<i style="width:${(sl-tg)/tot*100}%;background:#2e8b57;border-radius:0;border-left:3px solid #fff7d6"></i>`:""}</div><div class="small muted">${over?`oltre l'obiettivo +${eur(sl-tg)} · `:""}obiettivo ${eur(tg)}</div>`:"";
+  return fondoBox({nome:"Fondo tasse",saldo:T.saldo,col:"#f5c84b",pct:E.R.length&&tg>0?Math.round(sl/tg*100)+"%":"",
+    mid:barra+(arr>1?`<div class="small" style="margin-top:8px"><b>Ancora da mettere da parte: ${eur(arr)}</b></div>`:""),
     btns:`<button class="btn sm" data-act="accantona">+ Versa</button><button class="btn ghost sm" data-act="f24">− Usa</button><button class="btn ghost sm" data-sub-go="impostazioni">Modifica</button>`,
     n:mov.length,rows:mov.map(t=>`<div class="row"><div class="grow"><div class="ellipsis">${esc(t.nota||(t.tipo==="f24"?"F24":"Accantonamento"))}</div><div class="small muted">${t.data.split("-").reverse().join("/")}</div></div><span class="num">${t.tipo==="f24"?"−":"+"}${eur2(t.importo)}</span><button class="btn x" data-del-tax="${t.id}">✕</button></div>`).join("")});
 }
@@ -518,7 +520,7 @@ function boxExtra(){const E=extraAccantonato(),has=E.R.length>0,st=S.settings,ma
 function progettiCards(){let out=fondoTasse()+boxExtra(),k=0;
   S.progetti.forEach(p=>{const f=fondo(p),col=p.auto?"#6cc8f0":FCOL[k++%FCOL.length];
     out+=fondoBox({nome:p.nome,saldo:f.saldo,col,pct:f.obiettivo?Math.round(f.saldo/f.obiettivo*100)+"%":"",
-      mid:f.obiettivo?`<div class="bar"><i style="width:${Math.min(100,f.saldo/f.obiettivo*100)}%"></i></div><div class="small muted">obiettivo ${eur(f.obiettivo)}</div>`:"",
+      mid:f.obiettivo?(()=>{const sl=Math.max(f.saldo,0),tg=f.obiettivo,tot=Math.max(sl,tg),ov=sl>tg;return `<div class="bar" style="display:flex"><i style="width:${Math.min(sl,tg)/tot*100}%;border-radius:0"></i>${ov?`<i style="width:${(sl-tg)/tot*100}%;background:#2e8b57;border-radius:0;border-left:3px solid #fff7d6"></i>`:""}</div><div class="small muted">${ov?`oltre l'obiettivo +${eur(sl-tg)} · `:""}obiettivo ${eur(tg)}</div>`})():"",
       btns:`<button class="btn sm" data-pmov="${p.id}" data-segno="1">+ Versa</button><button class="btn ghost sm" data-pmov="${p.id}" data-segno="-1">− Usa</button><button class="btn ghost sm" data-pset="${p.id}">Modifica</button>`,
       n:p.mov.length,rows:p.mov.slice().reverse().map(x=>`<div class="row"><div class="grow"><div class="ellipsis">${esc(x.nota)}</div><div class="small muted">${x.data.split("-").reverse().join("/")}</div></div><span class="num">${x.importo<0?"−":"+"}${eur2(Math.abs(x.importo))}</span></div>`).join("")})});
   out+=`<button class="btn ghost" data-act="addproj">+ Nuovo progetto</button>`;
@@ -705,7 +707,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 17:52</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 18:03</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
