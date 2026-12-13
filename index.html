@@ -523,7 +523,7 @@ function vMese(m){
   const rows=[...secRows,...cl.map(c=>({n:secN.has(c)?c+" · altro":c,v:by[c]||0,b:budgets.filter(x=>x.cat===c).reduce((t,x)=>t+(+x.importo||0),0)}))];
   const oggi=ym(todayISO())===m?+todayISO().slice(8,10):n;
   return bilancioView({nav:"m",titolo:meseLabel(m),inc,usc,lab:inc.map((_,i)=>(i===0||(i+1)%5===0)?String(i+1):""),rows,den:oggi,unit:"al giorno",
-    det:incassati().filter(i=>ym(i.data)===m),per:"del mese",budget:true,sub:"Per ogni voce con un budget nel tenore di vita: quanto hai speso, quanto resta. Rosso = budget superato.",nota:`Uscite ricorrenti: ${fx.n} su ${fx.prevN} pagate.`});
+    det:incassati().filter(i=>ym(i.data)===m),per:"del mese",budget:false,sub:"Per ogni voce con un budget nel tenore di vita: quanto hai speso, quanto resta. Rosso = budget superato.",nota:`Uscite ricorrenti: ${fx.n} su ${fx.prevN} pagate.`});
 }
 function vBilancio(){return `<h1>Bilancio</h1>`+`<div class="seg">${[["entrate","Entrate"],["uscite","Uscite"],["risparmi","Risparmi"]].map(([k,l])=>`<button class="${bilTab===k?"on":""}" data-bt="${k}">${l}</button>`).join("")}</div>`+(homeTab==="mese"?vMese(curM):vAnno())}
 const FCOL=["#b79cff","#ff9ec0","#7bd88f","#ffb27a"];
@@ -739,7 +739,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 01:31</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 01:40</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
