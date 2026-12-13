@@ -381,7 +381,14 @@ function sistemaQF(){const st=S.settings;if(!st||st.migQF1||!S.incassi.some(i=>i
   if(dup){S.incassi=S.incassi.filter(i=>i!==dup);if(isFinite(+st.incPrima2026))st.incPrima2026=+st.incPrima2026+dup.importo}
   const f52=S.incassi.find(i=>i.fonte==="quickfisco"&&i.desc==="Fattura 52 (Quick Fisco)");if(f52)f52.data="2026-12-01";
   st.migQF1=true;save()}
-function render(){unisciCliente("Qubigames","Dear Life");sistemaQF();
+function sistemaQF2(){const st=S.settings;if(!st||st.migQF2||!S.incassi.some(i=>i.fonte==="quickfisco"))return;
+  unisciCliente("In.Tech","Intech");
+  ["LWL","Intech","VCS Agency","Edoardo Scognamiglio","WeRoad"].forEach(c=>{if(!S.clienti.includes(c))return;
+    const ms=[...new Set(S.incassi.filter(i=>i.cliente===c).map(i=>ym(i.data)))].sort(),aM={};
+    ms.forEach((m,k)=>{if(k===0||ms[k-1]!==shiftM(m,-1))aM[m]=true;if(k===ms.length-1||ms[k+1]!==shiftM(m,1))aM[shiftM(m,1)]=false});
+    const x=cInfo(c);S.clientiInfo[c]={...x,attivo:false,mensile:"",mensileM:{},attivoM:aM}});
+  st.migQF2=true;save()}
+function render(){unisciCliente("Qubigames","Dear Life");sistemaQF();sistemaQF2();
   const _y=window.scrollY;
   renderNav();
   const el=document.getElementById("app");
@@ -657,10 +664,11 @@ function vAltro(){
     out+=`<button class="btn ghost" data-act="addsec">+ Sezione</button>`;
   }
   if(s==="clienti"){
-    const att=S.clienti.filter(c=>attivoC(c,curM)),sto=S.clienti.filter(c=>!attivoC(c,curM)),prev=att.reduce((t,c)=>t+prevC(c,curM),0);
+    const mi=c=>S.incassi.filter(i=>i.cliente===c&&i.stato==="incassato"&&ym(i.data)===curM),miL=c=>mi(c).reduce((t,i)=>t+i.importo,0),miN=c=>mi(c).reduce((t,i)=>t+nettoDi(i),0),incL=S.clienti.reduce((t,c)=>t+miL(c),0),incN=S.clienti.reduce((t,c)=>t+miN(c),0);
+    const att=S.clienti.filter(c=>attivoC(c,curM)||miL(c)>0),sto=S.clienti.filter(c=>!(attivoC(c,curM)||miL(c)>0)),prev=att.reduce((t,c)=>t+prevC(c,curM),0);
 
     const tot=c=>S.incassi.filter(i=>i.cliente===c&&i.stato==="incassato").reduce((t,i)=>t+i.importo,0);
-    const mi=c=>S.incassi.filter(i=>i.cliente===c&&i.stato==="incassato"&&ym(i.data)===curM),miL=c=>mi(c).reduce((t,i)=>t+i.importo,0),miN=c=>mi(c).reduce((t,i)=>t+nettoDi(i),0),incL=S.clienti.reduce((t,c)=>t+miL(c),0),incN=S.clienti.reduce((t,c)=>t+miN(c),0);
+    
     out+=`<div class="glass"><div class="between" style="align-items:center"><h2 style="margin:0">Incassato dai clienti</h2>${mpillM(curM)}</div><div class="heronum sm">${eur(incN)}</div><div class="muted small">lordo ${eur(incL)}${prev>0?" · previsto "+eur(prev):""}</div></div>
     <div class="card"><h2>Clienti attivi</h2><div class="list">${att.map(c=>`<div class="row">${ico(c,"",catCol(c))}<div class="grow" data-clipar="${esc(c)}" style="cursor:pointer"><div class="ellipsis">${esc(c)}</div>${(()=>{const l=miL(c),pv=prevC(c,curM);if(!l&&!pv)return "";return `<div class="small ${l>=pv?"muted":""}" style="${l<pv?"color:#f2c14e":""}">${l?eur(l):"non ancora incassato"}${pv?" su "+eur(pv):""}</div>`})()}</div><span style="position:relative;width:104px;flex:none"><input inputmode="decimal" style="width:100%;text-align:right;padding-right:28px" placeholder="0 al mese" value="${prevC(c,curM)?String(prevC(c,curM)).replace(".",","):""}" data-cmens="${esc(c)}"><span class="muted" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none">€</span></span><button class="btn x" data-cstor="${esc(c)}" aria-label="Sposta nello storico" title="Sposta nello storico">✕</button></div>`).join("")||`<div class="muted small">Nessun cliente attivo.</div>`}</div><div class="actions"><button class="btn ghost sm" data-act="addcli">+ Cliente</button></div></div>
     <div class="card"><h2>Storico clienti</h2><div class="list">${sto.map(c=>`<div class="row">${ico(c,"",catCol(c))}<div class="grow"><div class="ellipsis">${esc(c)}</div>${tot(c)>0?`<div class="small muted">netto ${eur(S.incassi.filter(i=>i.cliente===c&&i.stato==="incassato").reduce((t,i)=>t+nettoDi(i),0))} in tutto</div>`:""}</div><button class="btn ghost sm" data-cattiva="${esc(c)}">Riattiva</button><button class="btn x" data-delcn="${esc(c)}">✕</button></div>`).join("")||`<div class="muted small">Nessun cliente nello storico.</div>`}</div></div>`;
@@ -732,7 +740,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 21:44</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 22:03</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
