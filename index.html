@@ -370,7 +370,13 @@ function renderNav(){
   document.getElementById("nav").innerHTML=(joint?[["home","Home"],["incassi","Versamenti"],["spese","Uscite"],["altro","Tenore"]]:[["home","Home"],["mov","Movimenti"],["bilancio","Bilancio"],["deposito","Deposito"]]).map(([k,l],ix)=>(ix===2?`<button class="plus" data-plus="1" aria-label="Aggiungi">+</button>`:"")+`<button class="${view===k?"on":""}" data-go="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>${l}${k==="spese"&&n?`<span class="dot">${n}</span>`:k==="incassi"&&nI?`<span class="dot">${nI}</span>`:k==="mov"&&(n+nI)?`<span class="dot">${n+nI}</span>`:""}</button>`).join("");
 }
 let _vk=null;
-function render(){
+function unisciCliente(da,a){if(!S.clienti||!S.clienti.includes(da))return;let ch=false;
+  S.incassi.forEach(i=>{if(i.cliente===da){i.cliente=a;ch=true}});
+  if(!S.clienti.includes(a))S.clienti.push(a);
+  const x=(S.clientiInfo||{})[da]||{},y=cInfo(a),m=[y.match,x.match,da.toLowerCase()].filter(Boolean).join(", ");
+  S.clientiInfo[a]={...x,...y,match:[...new Set(m.split(",").map(q=>q.trim()).filter(Boolean))].join(", "),mensileM:{...(x.mensileM||{}),...(y.mensileM||{})},attivoM:{...(x.attivoM||{}),...(y.attivoM||{})}};
+  S.clienti=S.clienti.filter(c=>c!==da);delete S.clientiInfo[da];save()}
+function render(){unisciCliente("Qubigames","Dear Life");
   const _y=window.scrollY;
   renderNav();
   const el=document.getElementById("app");
@@ -721,7 +727,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 21:14</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 21:29</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
