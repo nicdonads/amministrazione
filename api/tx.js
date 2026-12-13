@@ -11,12 +11,15 @@ export default async function handler(req, res) {
     if (s.status && s.status !== 'AUTHORIZED') return res.status(200).json({ stato: s.status, tx: [] });
     const from = /^\d{4}-\d{2}-\d{2}$/.test(date_from || '') ? date_from : new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
     const out = [], attesa = [];
-    for (const uid of s.accounts || []) {
+    for (const uid of s.accounts || []) for (const stFiltro of [null, 'PDNG']) {
       let key = null, giri = 0;
       do {
         const q = new URLSearchParams({ date_from: from });
+        if (stFiltro) q.set('transaction_status', stFiltro);
         if (key) q.set('continuation_key', key);
-        const r = await eb('/accounts/' + encodeURIComponent(uid) + '/transactions?' + q, { headers: psu(req) });
+        let r;
+        try { r = await eb('/accounts/' + encodeURIComponent(uid) + '/transactions?' + q, { headers: psu(req) }); }
+        catch (e) { if (stFiltro) break; throw e; }
         for (const t of r.transactions || []) {
           const amt = parseFloat((t.transaction_amount && t.transaction_amount.amount) || '0');
           const segno = t.credit_debit_indicator === 'DBIT' ? -1 : 1;
@@ -27,7 +30,7 @@ export default async function handler(req, res) {
           const id = t.entry_reference || t.transaction_id ||
             crypto.createHash('sha1').update([uid, data, amt, desc].join('|')).digest('hex').slice(0, 16);
           const rec = { id, data, importo: Math.round(segno * Math.abs(amt) * 100) / 100, desc };
-          if (t.status && t.status !== 'BOOK') attesa.push({ ...rec, stato: t.status }); else out.push(rec);
+          if (stFiltro || (t.status && t.status !== 'BOOK')) { if (!attesa.some((x) => x.id === id) && !out.some((x) => x.id === id)) attesa.push({ ...rec, stato: t.status || stFiltro }); } else out.push(rec);
         }
         key = r.continuation_key || null;
       } while (key && ++giri < 20);
