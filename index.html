@@ -526,8 +526,14 @@ function vMese(m){
     det:incassati().filter(i=>ym(i.data)===m),per:"del mese",budget:false,sub:"Per ogni voce con un budget nel tenore di vita: quanto hai speso, quanto resta. Rosso = budget superato.",nota:`Uscite ricorrenti: ${fx.n} su ${fx.prevN} pagate.`});
 }
 function cardAbbina(){const incNo=S.incassi.filter(i=>!i.cliente).sort((a,b)=>b.data.localeCompare(a.data));return incNo.length?`<div class="card alert"><h2>Da abbinare</h2><div class="list">${incNo.map(i=>`<div><div class="between"><span class="ellipsis">${esc(i.desc||"Entrata")}</span><span class="num" style="color:var(--ok)">+${eur2(i.importo)}</span></div><div class="small muted">${i.data.split("-").reverse().join("/")}</div><div class="row" style="margin-top:6px"><select class="grow" data-abbina="${i.id}"><option value="">Di quale cliente?</option>${S.clienti.map(c=>`<option>${esc(c)}</option>`).join("")}<option value="__new">+ Nuovo cliente</option><option value="__cash">Cashback BPER (senza tasse)</option><option value="__no">Non è un incasso (rimuovi)</option></select></div></div>`).join("")}</div></div>`:""}
+function dettMov(){const mese=homeTab==="mese",per=d=>mese?ym(d)===curM:d.startsWith(String(annoH));let rows=[];
+  if(bilTab==="entrate"){if(mese)return "";rows=incassati().filter(i=>per(i.data)).map(i=>({d:i.data,n:i.cliente||"Da abbinare",sub:"",v:i.importo,sg:"+",col:"var(--ok)",ed:`data-edit-inc="${i.id}"`}))}
+  else if(bilTab==="uscite")rows=S.spese.filter(x=>per(x.data)&&!eRisp(x)).map(x=>({d:x.data,n:x.desc,sub:x.cat,v:x.importo,sg:"-",col:"",ed:`data-edit-sp="${x.id}"`}));
+  else{if(mese)return "";rows=risItems(per).map(i=>({d:i.d,n:i.n,sub:i.desc&&i.desc!==i.n?i.desc:"",v:i.imp,sg:"",col:"",ed:""}))}
+  rows.sort((a,b)=>b.d.localeCompare(a.d));
+  return `<div class="card"><div class="between" style="margin-bottom:6px"><h2 style="margin:0">Dettaglio</h2><span class="small muted">${rows.length} moviment${rows.length===1?"o":"i"}</span></div><div class="list">${rows.map(r=>`<div class="row">${ico(r.n,"",catCol(r.sub||r.n))}<div class="grow"><div class="ellipsis">${esc(r.n)}</div><div class="small muted ellipsis">${r.d.split("-").reverse().join("/")}${r.sub?" · "+esc(r.sub):""}</div></div><span class="num" style="${r.col?"color:"+r.col:""}">${r.sg}${eur2(r.v)}</span>${r.ed?`<button class="btn x" ${r.ed}>›</button>`:""}</div>`).join("")||`<div class="muted small">Nessun movimento in questo periodo.</div>`}</div></div>`}
 function vBilancio(){const nU=S.spese.filter(s=>s.cat==="Da classificare").length,nI=S.incassi.filter(i=>!i.cliente).length,mese=homeTab==="mese";
-  return `<h1>Movimenti</h1><div class="seg">${[["entrate","Entrate",nI],["uscite","Uscite",nU],["risparmi","Risparmi",0]].map(([k,l,n])=>`<button class="${bilTab===k?"on":""}" data-bt="${k}">${l}${n?` · ${n}`:""}</button>`).join("")}</div>`+(bilTab==="entrate"?cardAbbina():bilTab==="uscite"?vSpese("alert"):"")+(mese?vMese(curM):vAnno())+(mese&&bilTab==="uscite"?vSpese("resto"):"")}
+  return `<h1>Movimenti</h1><div class="seg">${[["entrate","Entrate",nI],["uscite","Uscite",nU],["risparmi","Risparmi",0]].map(([k,l,n])=>`<button class="${bilTab===k?"on":""}" data-bt="${k}">${l}${n?` · ${n}`:""}</button>`).join("")}</div>`+(bilTab==="entrate"?cardAbbina():bilTab==="uscite"?vSpese("alert"):"")+(mese?vMese(curM):vAnno())+(mese&&bilTab==="uscite"?vSpese("resto"):"")+dettMov()}
 const FCOL=["#b79cff","#ff9ec0","#7bd88f","#ffb27a"];
 function fondoBox(o){return `<div class="card kc" style="--k:${o.col}"><div class="between"><span class="muted small">${esc(o.nome)}</span>${o.pct?`<span class="small">${o.pct}</span>`:""}</div><div class="big">${eur(o.saldo)}</div>${o.mid||""}<div class="actions">${o.btns}</div><details style="margin-top:10px"><summary>Movimenti (${o.n})</summary><div class="list">${o.rows||""}</div></details></div>`}
 function fondoTasse(){
@@ -558,7 +564,7 @@ function vDeposito(){return `<h1>Deposito</h1>`+cardDeposito()+progettiCards()}
 function vAnno(){
   const y=annoH, inc=Array(12).fill(0), usc=Array(12).fill(0), by={};
   incassati().filter(i=>i.data.startsWith(y)).forEach(i=>inc[+i.data.slice(5,7)-1]+=nettoDi(i));
-  S.spese.filter(s=>s.data.startsWith(y)).forEach(s=>{usc[+s.data.slice(5,7)-1]+=s.importo;const k0=bucketSp(s),k=(!(s.voceId||s.secId)&&S.tenore.some(x=>x.nome===s.cat&&x.voci.some(v=>v.tipo==="fissa")))?s.cat+" · altro":k0;by[k]=(by[k]||0)+s.importo});
+  S.spese.filter(s=>s.data.startsWith(y)&&!eRisp(s)).forEach(s=>{usc[+s.data.slice(5,7)-1]+=s.importo;const k0=bucketSp(s),k=(!(s.voceId||s.secId)&&S.tenore.some(x=>x.nome===s.cat&&x.voci.some(v=>v.tipo==="fissa")))?s.cat+" · altro":k0;by[k]=(by[k]||0)+s.importo});
   const nm=usc.filter(x=>x>0).length||1;
   return bilancioView({nav:"ya",titolo:y,inc,usc,lab:MESI.map(m=>m[0].toUpperCase()),rows:Object.entries(by).map(([n,v])=>({n,v,b:0})),den:nm,unit:"al mese",det:incassati().filter(i=>i.data.startsWith(y)),per:"dell'anno",budget:false});
 }
@@ -624,6 +630,7 @@ function vSpese(parte){
   out+=`<div style="margin-top:20px"><button class="btn ghost sm" style="width:100%" data-rictog="1">${uscRic?"Chiudi ▴":"Espandi ▾"}</button></div>`;
   const allS=sp.slice().reverse().sort((a,b)=>b.data.localeCompare(a.data));const ultHtml=`<div class="card"><div class="between" style="margin-bottom:6px"><h2 style="margin:0">Ultime uscite</h2></div><div class="list">${(uscAll?allS:allS.slice(0,10)).map(s=>`<div class="row">${ico(s.desc,"",catCol(s.cat))}<div class="grow"><div class="ellipsis">${esc(s.desc)}</div><div class="small muted">${s.data.split("-").reverse().join("/")} · ${esc(s.cat)}</div></div><span class="num">-${eur2(s.importo)}</span><button class="btn x" data-edit-sp="${s.id}">›</button></div>`).join("")||`<div class="muted small">Nessuna uscita in questo mese.</div>`}</div>${allS.length>10?`<div class="actions"><button class="btn ghost sm" data-uscall="1">${uscAll?"Mostra meno":"Mostra tutte ("+allS.length+")"}</button></div>`:""}`;
   out+=`</div>`;
+  if(parte==="resto")return out;
   out+=ultHtml+`</div>`;
   return out;
 }
@@ -740,7 +747,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 01:55</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 02:10</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
