@@ -303,7 +303,7 @@ function calcAnno(y){const b=baseAnno(y);if(!b)return null;const st=S.settings,p
   const contrVers=ok(cv)?+cv:b.cF+(p?p.cE:0),accVers=ok(av)?+av:(p?p.imposta:0),imposta=Math.max(b.imponibile-contrVers,0)*b.im,totContr=2*b.cE+b.cF-contrVers,totImp=2*imposta-accVers;
   return {...b,contrVers,accVers,imposta,totContr,totImp,totale:totContr+totImp}}
 function anniStima(){const st=S.settings,ys=new Set(incassati().map(i=>i.data.slice(0,4)));Object.keys(st).forEach(k=>{if(k.startsWith("incPrima")&&+st[k]>0)ys.add(k.slice(8))});return [...ys].sort()}
-function extraAccantonato(){const T=tasseStato(),R=anniStima().map(calcAnno).filter(Boolean),dovuto=R.reduce((t,r)=>t+r.totale,0),dal=R.length?(+R[R.length-1].y+1)+"-01-01":"9999",pag=S.tasse.filter(t=>t.tipo==="f24"&&t.data>=dal).reduce((x,t)=>x+t.importo,0),ancora=dovuto-pag;return {R,dovuto,ancora,saldo:T.saldo,extra:T.saldo-ancora}}
+function extraAccantonato(){const T=tasseStato(),R=anniStima().map(calcAnno).filter(Boolean),dovuto=R.reduce((t,r)=>t+r.totale,0)+(R.length?R[R.length-1].cF:0),dal=R.length?(+R[R.length-1].y+1)+"-01-01":"9999",pag=S.tasse.filter(t=>t.tipo==="f24"&&t.data>=dal).reduce((x,t)=>x+t.importo,0),ancora=dovuto-pag;return {R,dovuto,ancora,saldo:T.saldo,extra:T.saldo-ancora}}
 function tasseStato(){
   const maturate=incassati().reduce((t,i)=>t+tassaDi(i),0);
   const vers=S.tasse.filter(t=>t.tipo==="versamento").reduce((a,t)=>a+t.importo,0);
@@ -704,7 +704,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 17:31</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 13 dic 2026 · 17:40</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
