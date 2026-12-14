@@ -614,7 +614,7 @@ function vSpese(parte){
   let out=parte?"":`<h1>Uscite</h1><div class="glass red"><div class="between" style="align-items:center"><h2 style="margin:0">Uscite</h2>${mpillM(m)}</div><div class="heronum sm">${eur(totU)}</div></div>`;
   if(daCl.length&&parte!=="resto"){
     out+=`<div class="card alert"><h2>Da classificare</h2><div class="list">`;
-    out+=daCl.map(s=>`<div><div class="between" style="gap:12px;align-items:flex-start"><span style="overflow-wrap:anywhere;min-width:0">${esc(s.desc)}</span><span class="num">-${eur2(s.importo)}</span></div><div class="small muted">${s.data.split("-").reverse().join("/")}</div><div class="row" style="margin-top:6px"><select class="grow" data-classifica="${s.id}">${opzioniClassifica()}</select></div></div>`).join("");
+    out+=daCl.map(s=>`<div><div class="between" style="gap:12px;align-items:flex-start"><span style="overflow-wrap:anywhere;min-width:0">${esc(s.desc)}</span><span class="num">-${eur2(s.importo)}</span></div><div class="small muted">${s.data.split("-").reverse().join("/")}</div><div class="row" style="margin-top:6px"><select data-macro="${s.id}" style="flex:none;width:46%">${macroOpts("var",true)}</select><select class="grow" data-classifica="${s.id}">${subOpts("var")}</select></div></div>`).join("");
     out+=`</div></div>`;
   }
   if(parte==="alert")return out;
@@ -750,7 +750,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 10:30</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 11:00</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
@@ -776,18 +776,32 @@ function fabMenu(){
   <div><button class="btn ghost" style="width:100%" data-k="import">Importa estratto conto</button></div></div>`,(el,close)=>{
     el.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{close();({risparmia:formRisparmia,spesa:()=>formSpesa(),incasso:()=>formIncasso(),accantona:()=>formTassa("versamento"),import:formImport})[b.dataset.k]()})});
 }
+function subOpts(macro){
+  if(macro==="ric")return `<option value="">Sottocategoria…</option>`+S.tenore.map(sc=>{const vv=sc.voci.filter(v=>v.tipo==="fissa");if(!vv.length)return "";return sc.annuale?`<option value="sec:${sc.id}">${esc(sc.nome)}</option>`:`<optgroup label="${esc(sc.nome)}">${vv.map(v=>`<option value="voce:${v.id}">${esc(v.nome)}</option>`).join("")}</optgroup>`}).join("");
+  if(macro==="altro")return `<option value="">Scegli…</option><option value="__tasse">Versamento al fondo tasse</option>${S.progetti.map(pr=>`<option value="prog:${pr.id}">Risparmi · ${esc(pr.nome)}</option>`).join("")}<option value="__no">Ignora (giroconto, rimborso…)</option>`;
+  return `<option value="">Sottocategoria…</option>`+cats().filter(c=>c!=="Da classificare").map(c=>`<option>${esc(c)}</option>`).join("")}
+const macroOpts=(cur,altro)=>`<option value="var" ${cur==="var"?"selected":""}>Uscita variabile</option><option value="ric" ${cur==="ric"?"selected":""}>Uscita ricorrente</option>${altro?`<option value="altro" ${cur==="altro"?"selected":""}>Altro (risparmio, tasse…)</option>`:""}`;
 function opzioniClassifica(){return `<option value="">Scegli…</option><optgroup label="Categorie">${cats().filter(c=>c!=="Da classificare").map(c=>`<option>${esc(c)}</option>`).join("")}</optgroup>${(a=>a.length?`<optgroup label="Uscite ricorrenti · Annuali">${a.map(sc=>`<option value="sec:${sc.id}">${esc(sc.nome)}</option>`).join("")}</optgroup>`:"")(S.tenore.filter(sc=>sc.annuale&&sc.voci.some(v=>v.tipo==="fissa")))}${S.tenore.map(sc=>{const vv=sc.voci.filter(v=>v.tipo==="fissa");return sc.annuale?"":vv.length?`<optgroup label="Uscite ricorrenti · ${esc(sc.nome)}">${vv.map(v=>`<option value="voce:${v.id}">${esc(v.nome)}</option>`).join("")}</optgroup>`:""}).join("")}<optgroup label="Altro"><option value="__tasse">Versamento al fondo tasse</option>${S.progetti.length?`<optgroup label="Risparmi · metti da parte in">${S.progetti.map(pr=>`<option value="prog:${pr.id}">${esc(pr.nome)}</option>`).join("")}</optgroup>`:""}<option value="__no">Ignora (giroconto, rimborso…)</option></optgroup>`}
 function classificaSpesa(s,v){
     if(v==="__no")S.spese=S.spese.filter(x=>x!==s);else if(v.startsWith("prog:")){const pr=S.progetti.find(x=>x.id===v.slice(5));if(pr){S.spese=S.spese.filter(x=>x!==s);pr.mov.push({id:uid(),importo:Math.abs(s.importo),nota:s.desc,data:s.data});toast("Messo in "+pr.nome)}}else if(v==="__tasse"){S.spese=S.spese.filter(x=>x!==s);S.tasse.push({id:uid(),tipo:"versamento",importo:s.importo,nota:s.desc,data:s.data});toast("Messo nel fondo tasse")}else if(v.startsWith("sec:")){const sc=S.tenore.find(x=>x.id===v.slice(4));if(sc){tolgoSpunta(s,"secId",sc.id);s.secId=sc.id;s.cat=sc.nome;toast(sc.nome+" spuntata")}}else if(v.startsWith("voce:")){const vo=voci().find(x=>x.id===v.slice(5));if(!(vo.rate||/cointest|conto comune|chiara/i.test(vo.nome)))tolgoSpunta(s,"voceId",vo.id);else S.spunte=(S.spunte||[]).filter(x=>!(x.voceId===vo.id&&ym(x.data)===ym(s.data)));s.voceId=vo.id;s.cat=vo.nome;versaProg(s,vo);if(vo.rate||/cointest|conto comune|chiara/i.test(vo.nome))s.parz=true;const kw=s.desc.toLowerCase().split(" ").slice(0,2).join(" ");if(vo.match.indexOf(s.desc.toLowerCase().split(" ")[0])<0)chiedi(`Riconoscere in automatico "${kw}" come ${vo.nome} la prossima volta?`).then(ok=>{if(ok){vo.match=(vo.match?vo.match+", ":"")+kw;save();toast("Regola salvata")}})}else s.cat=v;
 }
 function formSpesa(s){
-  const n=!s;s=s||{data:todayISO(),desc:"",importo:"",cat:"Spesa"};
+  const n=!s;s=s||{data:todayISO(),desc:"",importo:"",cat:""};
+  const ric=!!(s.voceId||s.secId),mac0=ric?"ric":"var",sub0=s.voceId?"voce:"+s.voceId:s.secId?"sec:"+s.secId:s.cat;
   sheet(`<h2>${n?"Nuova spesa":"Modifica spesa"}</h2><label>Importo €</label><input inputmode="decimal" id="f-imp" value="${s.importo===""?"":String(s.importo).replace(".",",")}" autofocus>
-  <label>Cosa</label><input id="f-desc" value="${esc(s.desc)}"><label>Categoria</label><select id="f-cat">${cats().map(c=>`<option ${c===s.cat?"selected":""}>${esc(c)}</option>`).join("")}</select>${n?"":`<label>Oppure classifica come</label><select id="f-cls">${opzioniClassifica().replace("Scegli…","Lascia com'è")}</select>`}
+  <label>Cosa</label><input id="f-desc" value="${esc(s.desc)}"><label>Tipo di uscita</label><select id="f-mac">${macroOpts(mac0,!n)}</select><label>Sottocategoria</label><select id="f-cat">${subOpts(mac0)}</select>
   <label>Data</label><input type="date" id="f-data" value="${s.data}"><div class="actions"><button class="btn" id="f-ok">Salva</button>${n?"":`<button class="btn ghost" id="f-del">Elimina</button>`}</div>`,(el,close)=>{
+    const mac=el.querySelector("#f-mac"),sub=el.querySelector("#f-cat");
+    const setSub=v=>{if(v&&[...sub.options].some(o=>o.value===v||o.text===v))sub.value=[...sub.options].find(o=>o.value===v||o.text===v).value};
+    setSub(sub0);
+    mac.onchange=()=>{sub.innerHTML=subOpts(mac.value)};
     el.querySelector("#f-ok").onclick=()=>{const imp=num(el.querySelector("#f-imp").value);if(!imp)return toast("Inserisci l'importo");
-      const o={desc:el.querySelector("#f-desc").value.trim()||el.querySelector("#f-cat").value,importo:imp,cat:el.querySelector("#f-cat").value,data:el.querySelector("#f-data").value};
-      if(n)S.spese.push({id:uid(),...o});else{Object.assign(s,o);const cl=el.querySelector("#f-cls");if(cl&&cl.value)classificaSpesa(s,cl.value)}save(true);close();render();toast("Salvata")};
+      const v=sub.value;if(!v)return toast("Scegli la sottocategoria");
+      const o={desc:el.querySelector("#f-desc").value.trim()||sub.options[sub.selectedIndex].text,importo:imp,data:el.querySelector("#f-data").value};
+      if(mac.value==="var"){o.cat=v;if(!n){delete s.voceId;delete s.secId;delete s.parz}}
+      let t=s;if(n){t={id:uid(),cat:"Da classificare",...o};S.spese.push(t)}else Object.assign(s,o);
+      if(mac.value!=="var")classificaSpesa(t,v);
+      save(true);close();render();toast("Salvata")};
     const d=el.querySelector("#f-del");if(d)d.onclick=()=>{S.spese=S.spese.filter(x=>x!==s);save();close();render()};
   });
 }
@@ -1123,6 +1137,7 @@ document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
   if(d.set){S.settings[d.set]=num(t.value);save();render()}
   if(d.setdate){S.settings[d.setdate]=t.value;save();render()}
   if(d.imp){S.settings.imposta[d.imp]=num(t.value);save();render()}
+  if(d.macro){const sb=t.parentElement.querySelector("[data-classifica]");if(sb)sb.innerHTML=subOpts(t.value);return}
   if(d.classifica){const s=S.spese.find(x=>x.id===d.classifica),v=t.value;if(!v)return;
     classificaSpesa(s,v);save();render()}
   if(d.abbina){const i=S.incassi.find(x=>x.id===d.abbina);let v=t.value;if(!v)return;
