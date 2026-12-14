@@ -781,7 +781,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 11:06</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 11:08</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
@@ -960,6 +960,7 @@ function formCliente(c){const ci=cInfo(c);
 function ingest(mov,conto){
         let nS=0,nI=0,nF=0,nT=0,dup=0;
         mov.forEach(m=>{const k=m.k;if(S.importati[k]){dup++;return}S.importati[k]=1;
+          if(conto==="cointestato"&&m.data<(S.settings.tasseDal||"2026-12-01")&&!(m.importo>0&&/chiara|melotti/i.test(m.desc)&&+m.data.slice(8,10)>=20))return;
           if(m.importo>0){
             if(conto==="cointestato"){const d0=m.desc.toLowerCase(),chi=/^(chiara|melotti)/.test(d0)?"chiara":/^(donadio|nicholas|nic\b)/.test(d0)?"nic":/chiara|melotti/.test(d0)?"chiara":/donadio|nicholas/.test(d0)?"nic":null;if(!chi)return;
               S.versamenti.push({id:uid(),data:m.data,chi,tipo:chi==="nic"&&/risparm|fondo|deposito/.test(d0)?"fondo":"tenore",importo:m.importo,desc:m.desc});nI++;return}
@@ -1002,7 +1003,7 @@ async function syncBanca(manuale,recupera){
   if(b.validUntil&&new Date(b.validUntil)<new Date()){if(manuale)toast("Collegamento scaduto: ricollega BPER");return}
   syncInCorso=true;
   try{
-    const from=recupera?(J?(S.settings.tasseDal||"2026-12-01"):new Date(Date.now()-8*864e5).toISOString().slice(0,10)):b.ultimoSync?new Date(new Date(b.ultimoSync)-5*864e5).toISOString().slice(0,10):todayISO().slice(0,8)+"01";
+    const from=recupera?(J?"2026-11-20":new Date(Date.now()-8*864e5).toISOString().slice(0,10)):b.ultimoSync?new Date(new Date(b.ultimoSync)-5*864e5).toISOString().slice(0,10):todayISO().slice(0,8)+"01";
     const r=await api("tx",{session_id:b.session,date_from:from,presente:true});
     if(S!==SS)return;
     if(r.stato!=="AUTHORIZED"){b.stato=r.stato;save();render();if(manuale)toast("BPER va ricollegata");return}
