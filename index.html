@@ -471,9 +471,10 @@ function vHome(){
   return out;
 }
 function budgetJ(m){
-  const bc=+(S.settings.budgetCasa)>0?+S.settings.budgetCasa:80,vs=voci().find(x=>/spesa alimentare/i.test(x.nome)),bs=vs&&+vs.importo>0?+vs.importo:600;
-  const B=[["Spesa",bs,"#4f9a1f"],["Casa e arredo",bc,"#ee8a2b"],["Svago",200,"#2b86c5"]];
-  const bud=c=>{const v=voci().filter(x=>x.tipo==="fissa"&&x.cat===c);return v.length?v.reduce((t,x)=>t+(+x.importo||0),0):(B.find(b=>b[0]===c)||[])[1]};
+  const vf=re=>voci().find(x=>x.tipo==="fissa"&&re.test(x.nome)),vsv=S.tenore.filter(x=>/svago/i.test(x.nome)).flatMap(x=>x.voci.filter(v=>v.tipo==="fissa"&&attiva(v,m))),
+    bs=vf(/^spesa/i)&&+vf(/^spesa/i).importo>0?+vf(/^spesa/i).importo:600,vc=vf(/casa e arred/i),bc=vc&&+vc.importo>0?+vc.importo:(+(S.settings.budgetCasa)>0?+S.settings.budgetCasa:80),bv=vsv.length?vsv.reduce((t,x)=>t+(+x.importo||0),0):200;
+  const B=[["Spesa",bs,"#4f9a1f"],["Casa e arredo",bc,"#ee8a2b"],["Svago",bv,"#2b86c5"]];
+  const bud=c=>(B.find(b=>b[0]===c)||[])[1];
   const sp=spMese(m);
   return `<div class="card white" style="margin-top:12px"><h2>Budget del mese</h2>`+B.map(([c,d,col])=>{const b=bud(c),u=sp.filter(x=>x.cat===c).reduce((t,x)=>t+x.importo,0),p=b?u/b*100:0,over=u>b;
     const det=c==="Spesa"&&spOpen?(()=>{const by={};sp.filter(x=>x.cat==="Spesa").forEach(x=>{const k=(tc(x.desc)||"Altro").split(/\s+/).filter(w=>!/\d/.test(w)).join(" ")||"Altro",o=by[k]||(by[k]={t:0,n:0});o.t+=x.importo;o.n++});const r=Object.entries(by).sort((a,b)=>b[1].t-a[1].t);return `<div class="list" style="margin-top:10px">${r.map(([k,o])=>`<div class="between small"><span class="ellipsis">${esc(k)} <span class="muted">· ${o.n}</span></span><span class="num">${eur2(o.t)}</span></div>`).join("")||`<div class="muted small">Nessuna spesa.</div>`}</div>`})():"";
@@ -803,7 +804,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 14:31</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 14:36</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
@@ -1161,7 +1162,7 @@ document.addEventListener("click",e=>{
   if(act==="addproj"){ask("Nome del progetto").then(n=>{if(n){S.progetti.push({id:uid(),nome:n,auto:false,obiettivo:0,mov:[]});save();render()}});return}
   if(act==="depInt"){const tot=totDep(),I=depInt(tot),fe=S.progetti.find(p=>p.auto)||S.progetti[0];if(fe&&I.mat>0.004){fe.mov.push({id:uid(),data:todayISO(),nota:"Interessi conto deposito",importo:I.mat});S.deposito={tasso:I.tasso,da:todayISO()};save(true);render();toast("Interessi accreditati")}return}
   if(act==="depSaldo"){ask("Saldo reale del conto deposito €",String(Math.round(totDep()*100)/100).replace(".",",")).then(v=>{const n=num(v);if(v==null||isNaN(n))return;const diff=Math.round((n-totDep())*100)/100,fe=S.progetti.find(p=>p.auto)||S.progetti[0];if(fe&&Math.abs(diff)>=0.005)fe.mov.push({id:uid(),data:todayISO(),nota:"Allineamento saldo",importo:diff});S.deposito={tasso:(S.deposito||{tasso:1.5}).tasso,da:todayISO()};save(true);render()});return}
-  if(act==="budCasa"){ask("Budget mensile Casa €",String(+S.settings.budgetCasa>0?+S.settings.budgetCasa:80)).then(v=>{const n=num(v);if(v==null||isNaN(n)||n<0)return;S.settings.budgetCasa=n;save(true);render()});return}
+  if(act==="budCasa"){ask("Budget mensile Casa €",String(+S.settings.budgetCasa>0?+S.settings.budgetCasa:80)).then(v=>{const n=num(v);if(v==null||isNaN(n)||n<0)return;S.settings.budgetCasa=n;const _vc=voci().find(x=>x.tipo==="fissa"&&/casa e arred/i.test(x.nome));if(_vc)_vc.importo=n;save(true);render()});return}
   if(act==="addcat"){ask("Nome della nuova categoria").then(n=>{n=(n||"").trim();if(!n)return;if(cats().some(c=>c.toLowerCase()===n.toLowerCase()))return toast("Esiste già");addCat(n);render()});return}
   if(act==="addcli"){ask("Nome del cliente").then(n=>{if(n){const nn=n.trim();if(!S.clienti.includes(nn))S.clienti.push(nn);const x=cInfo(nn);S.clientiInfo[nn]={...x,attivo:false,mensile:x.mensile||"",attivoM:{...(x.attivoM||{}),[curM]:true}};save();render()}});return}
   if(act==="simtasse"){const a=tasseStato().arretrato;const imp=Math.ceil(Math.max(a,0)+25);ingest([{k:"sim"+uid(),data:todayISO(),desc:"TASSE FATTURE DICEMBRE",importo:-imp}]);save();render();toast(a>1?"Bonifico letto: tasse coperte, "+eur(imp-a)+" nelle evenienze":"Tasse già coperte: "+eur(imp)+" nelle evenienze");return}
