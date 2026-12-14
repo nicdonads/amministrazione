@@ -581,7 +581,7 @@ function progettiCards(){let out=joint?"":fondoTasse()+boxExtra(),k=0;
       n:p.mov.length,rows:p.mov.slice().reverse().map(x=>`<div class="row"><div class="grow"><div class="ellipsis">${esc(x.nota)}</div><div class="small muted">${x.data.split("-").reverse().join("/")}</div></div><span class="num">${x.importo<0?"−":"+"}${eur2(Math.abs(x.importo))}</span></div>`).join("")})});
   out+=`<button class="btn ghost" data-act="addproj">+ Nuovo progetto</button>`;
   return out}
-function vDeposito(){return `<h1>Deposito</h1>`+cardDeposito()+(joint?`<div class="card"><h2>Fondo di coppia</h2><label>Mesi di fondo da mettere da parte</label><input inputmode="decimal" data-mesif="1" value="${S.settings.mesiFondo||0}"><div class="small muted" style="margin-top:6px">${eur2(dueJ().fon)} al mese in 12 mesi</div></div>`:"")+progettiCards()}
+function vDeposito(){return `<h1>Deposito</h1>`+cardDeposito()+(joint?`<div class="card"><h2>Fondo di coppia</h2><label>Mesi di fondo da mettere da parte</label><input inputmode="decimal" data-mesif="1" value="${S.settings.mesiFondo||0}"><div class="small muted" style="margin-top:6px">${eur2(dueJ().fon)} al mese in 12 mesi</div><label>Tasso annuo del conto deposito %</label><input inputmode="decimal" data-tasso="1" value="${String((S.deposito||{tasso:1.5}).tasso).replace(".",",")}"></div>`:"")+progettiCards()}
 function vAnno(){
   const y=annoH, inc=Array(12).fill(0), usc=Array(12).fill(0), by={};
   incassati().filter(i=>i.data.startsWith(y)).forEach(i=>inc[+i.data.slice(5,7)-1]+=nettoDi(i));
@@ -591,8 +591,11 @@ function vAnno(){
 }
 function cardDeposito(){
   const T=joint?{saldo:0}:tasseStato(),tot=T.saldo+S.progetti.reduce((a,p)=>a+fondo(p).saldo,0);
+  if(joint){const I=depInt(tot);return `<div class="glass"><h2 style="margin:0">Conto deposito</h2><div class="heronum sm">${eur2(tot)}</div>${I.mat>0.004?`<div class="small" style="margin-top:6px;color:var(--ok)">+${eur2(I.mat)} interessi maturati dal ${I.da.split("-").reverse().slice(0,2).join("/")}</div>`:""}<div class="actions" style="margin-top:12px"><button class="btn ghost sm" data-act="depSaldo">Aggiorna saldo</button>${I.mat>0.004?`<button class="btn ghost sm" data-act="depInt">Accredita interessi</button>`:""}</div></div>`}
   return `<div class="glass"><h2 style="margin:0">Conto deposito</h2><div class="heronum sm">${eur(tot)}</div></div>`;
 }
+function depInt(tot){const D=S.deposito||{tasso:1.5,da:todayISO()},gg=Math.max(0,Math.round((new Date(todayISO())-new Date(D.da))/864e5));return {tasso:D.tasso,da:D.da,gg,mat:Math.round(tot*D.tasso/100/365*gg*100)/100}}
+function totDep(){return S.progetti.reduce((a,p)=>a+fondo(p).saldo,0)}
 function risItems(match){const out=[];
   S.progetti.forEach(p=>{const fy={},neg={},mine=[];p.mov.forEach(x=>{if(/\(dal file\)/.test(x.nota||"")){const y=x.data.slice(0,4);fy[y]=(fy[y]||0)+x.importo}else if(x.importo>0){if(match(x.data)){const o={d:x.data,n:p.nome,desc:x.nota||"Versamento",imp:x.importo};out.push(o);mine.push(o)}}else if(x.importo<0){const k=x.data.slice(0,7);neg[k]=(neg[k]||0)-x.importo}});
     Object.entries(fy).forEach(([y,t])=>{for(let m=1;m<=11;m++){const d=y+"-"+String(m).padStart(2,"0")+"-15";if(match(d))out.push({d,n:p.nome,desc:"Media mensile",imp:Math.max(0,Math.round(t/11*100)/100)})}});
@@ -791,7 +794,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 12:13</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 12:22</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
@@ -1145,6 +1148,8 @@ document.addEventListener("click",e=>{
   if(act==="f24")return formTassa("f24");
   if(act==="addsec"){S.tenore.push({id:uid(),nome:"Nuova sezione",voci:[]});save();return render()}
   if(act==="addproj"){ask("Nome del progetto").then(n=>{if(n){S.progetti.push({id:uid(),nome:n,auto:false,obiettivo:0,mov:[]});save();render()}});return}
+  if(act==="depInt"){const tot=totDep(),I=depInt(tot),fe=S.progetti.find(p=>p.auto)||S.progetti[0];if(fe&&I.mat>0.004){fe.mov.push({id:uid(),data:todayISO(),nota:"Interessi conto deposito",importo:I.mat});S.deposito={tasso:I.tasso,da:todayISO()};save(true);render();toast("Interessi accreditati")}return}
+  if(act==="depSaldo"){ask("Saldo reale del conto deposito €",String(Math.round(totDep()*100)/100).replace(".",",")).then(v=>{const n=num(v);if(v==null||isNaN(n))return;const diff=Math.round((n-totDep())*100)/100,fe=S.progetti.find(p=>p.auto)||S.progetti[0];if(fe&&Math.abs(diff)>=0.005)fe.mov.push({id:uid(),data:todayISO(),nota:"Allineamento saldo",importo:diff});S.deposito={tasso:(S.deposito||{tasso:1.5}).tasso,da:todayISO()};save(true);render()});return}
   if(act==="addcat"){ask("Nome della nuova categoria").then(n=>{n=(n||"").trim();if(!n)return;if(cats().some(c=>c.toLowerCase()===n.toLowerCase()))return toast("Esiste già");addCat(n);render()});return}
   if(act==="addcli"){ask("Nome del cliente").then(n=>{if(n){const nn=n.trim();if(!S.clienti.includes(nn))S.clienti.push(nn);const x=cInfo(nn);S.clientiInfo[nn]={...x,attivo:false,mensile:x.mensile||"",attivoM:{...(x.attivoM||{}),[curM]:true}};save();render()}});return}
   if(act==="simtasse"){const a=tasseStato().arretrato;const imp=Math.ceil(Math.max(a,0)+25);ingest([{k:"sim"+uid(),data:todayISO(),desc:"TASSE FATTURE DICEMBRE",importo:-imp}]);save();render();toast(a>1?"Bonifico letto: tasse coperte, "+eur(imp-a)+" nelle evenienze":"Tasse già coperte: "+eur(imp)+" nelle evenienze");return}
@@ -1170,6 +1175,7 @@ document.addEventListener('pointermove',e=>{if(!r)return;const mx=e.clientX-x0,m
 function end(){if(!r)return;const t=r;r=null;if(on&&dx>90){const v=voci().find(q=>q.id===t.dataset.swv),m=ym(todayISO());if(v&&!pagataVoce(v,m)){S.spunte.push(nuovaSpunta(v,null,todayISO()));save(true);render();toast(v.nome+' pagata');return}}t.style.transition='transform .2s,opacity .2s';t.style.transform='';t.style.opacity=''}
 document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)})();
 document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
+  if(d.tasso){const D=S.deposito||(S.deposito={tasso:1.5,da:todayISO()});D.tasso=Math.max(0,Math.min(20,num(t.value)||0));save();render();return}
   if(d.mesif){S.settings.mesiFondo=Math.max(0,Math.min(36,num(t.value)||0));save();render();return}
   if(d.quota){const v=Math.max(0,Math.min(100,num(t.value)||0));S.joint.nic=d.quota==="chiara"?100-v:v;save();render();return}
   if(d.cmens!==undefined){const v=num(t.value);{const x=cInfo(d.cmens);S.clientiInfo[d.cmens]={...x,mensileM:{...(x.mensileM||{}),[curM]:t.value.trim()===""?0:(v||0)}}};save();return render()}
