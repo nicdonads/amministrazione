@@ -180,6 +180,7 @@ input[type=date]{width:100%;min-width:0;max-width:100%;box-sizing:border-box;-we
    Per sincronizzare telefono e computer incolla qui la config del progetto Firebase
    (Console Firebase > Impostazioni progetto > Le tue app > Config). */
 const FIREBASE_CONFIG = {apiKey:"AIzaSyBDUJO5Ga9i5bZLeOfb4zEDX-UqJPk-JPY",authDomain:"finnifi-d7501.firebaseapp.com",projectId:"finnifi-d7501",storageBucket:"finnifi-d7501.firebasestorage.app",messagingSenderId:"971546942389",appId:"1:971546942389:web:1397420c25a7bf9bb097fc"};
+const soloJoint=()=>{try{return !!(typeof user!=="undefined"&&user&&(user.email||"").toLowerCase()==="chiara.melotti98@gmail.com")}catch(e){return false}};
 const EMAIL_AUTORIZZATE = ["nicholasdonadio.fl@gmail.com","chiara.melotti98@gmail.com"];
 const API_URL = "https://amministrazione-omega.vercel.app";
 const SECRET_KEY = "cassa_codice_app";
@@ -290,6 +291,7 @@ function initFirebase(){
     authReady=true;
     if(u&&!EMAIL_AUTORIZZATE.includes((u.email||"").toLowerCase())){firebase.auth().signOut();toast("Account non autorizzato");return}
     user=u;if(unsub){unsub();unsub=null}cloudReady=false;
+    if(soloJoint()&&!joint){joint=true;try{localStorage.setItem(PROF,"joint")}catch(e){}carica()}
     if(u)syncAttacca();
     aggiornaGate();render();
   });
@@ -797,20 +799,20 @@ function formVers(x){
   });
 }
 function quoteHtml(){const q=quoteJ();return `<div class="card"><h2>Divisione delle quote</h2><div class="grid2"><div><label>Quota Nic %</label><input inputmode="decimal" data-quota="nic" value="${q.nic}"></div><div><label>Quota Chiara %</label><input inputmode="decimal" data-quota="chiara" value="${q.chiara}"></div></div></div>`}
-function setProf(j){if(j===joint)return;save();joint=j;try{localStorage.setItem(PROF,j?"joint":"pers")}catch(e){}carica();syncAttacca();view="home";sub.altro="tenore";curM=ym(todayISO());render();toast(j?"Conto cointestato":"Profilo personale")}
+function setProf(j){if(j===joint||(!j&&soloJoint()))return;save();joint=j;try{localStorage.setItem(PROF,j?"joint":"pers")}catch(e){}carica();syncAttacca();view="home";sub.altro="tenore";curM=ym(todayISO());render();toast(j?"Conto cointestato":"Profilo personale")}
 function openMenu(){
   const bg=document.createElement("div");bg.className="side-bg";
   const items=joint?[["tenore","Tenore di vita"],["impostazioni","Impostazioni"]]:[["tenore","Tenore di vita"],["impostazioni","Impostazioni"]];
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
-  <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 14:36</div></aside>`;
+  <div class="accs" hidden>${soloJoint()?"":`<button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button>`}<button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 14:59</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
 function formProfilo(){
-  sheet(`<h2>Profilo</h2><div class="list"><div><button class="btn ${joint?"ghost":""}" style="width:100%" data-pf="p">Personale · Nic</button></div><div><button class="btn ${joint?"":"ghost"}" style="width:100%" data-pf="j">Cointestato · Nic e Chiara</button></div></div><div class="small muted" style="margin-top:10px">I due profili hanno dati separati. Il cointestato non ha partita IVA né tasse.</div>`,(el,close)=>{
-    el.querySelectorAll("[data-pf]").forEach(b=>b.onclick=()=>{const j=b.dataset.pf==="j";close();if(j===joint)return;save();joint=j;try{localStorage.setItem(PROF,j?"joint":"pers")}catch(e){}carica();syncAttacca();view="home";sub.altro="tenore";curM=ym(todayISO());render();toast(j?"Conto cointestato":"Profilo personale")})});
+  sheet(`<h2>Profilo</h2><div class="list">${soloJoint()?"":`<div><button class="btn ${joint?"ghost":""}" style="width:100%" data-pf="p">Personale · Nic</button></div>`}<div><button class="btn ${joint?"":"ghost"}" style="width:100%" data-pf="j">Cointestato · Nic e Chiara</button></div></div><div class="small muted" style="margin-top:10px">I due profili hanno dati separati. Il cointestato non ha partita IVA né tasse.</div>`,(el,close)=>{
+    el.querySelectorAll("[data-pf]").forEach(b=>b.onclick=()=>{const j=b.dataset.pf==="j";close();if(j===joint||(!j&&soloJoint()))return;save();joint=j;try{localStorage.setItem(PROF,j?"joint":"pers")}catch(e){}carica();syncAttacca();view="home";sub.altro="tenore";curM=ym(todayISO());render();toast(j?"Conto cointestato":"Profilo personale")})});
 }
 function sheet(html,onMount){
   const bg=document.createElement("div");bg.className="sheet-bg";bg.innerHTML=`<div class="sheet">${html}</div>`;
