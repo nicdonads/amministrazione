@@ -726,7 +726,7 @@ function vAltro(solo){
 /* ===== sheet (modali) ===== */
 const quoteJ=()=>{const n=Math.max(0,Math.min(100,+S.joint.nic||0));return{nic:n,chiara:100-n}};
 function versNicPers(){let P=null;try{P=JSON.parse(localStorage.getItem(KEYP))}catch(e){}if(!P||!P.tenore)return[];const ids={};P.tenore.forEach(sx=>sx.voci.forEach(v=>{if(/cointest|conto comune/i.test(v.nome))ids[v.id]="tenore";else if(/fondo di coppia|risparmio di coppia/i.test(v.nome))ids[v.id]="fondo"}));const dal=(S.settings&&S.settings.tasseDal)||"2026-12-01",seen={};return [...(P.spese||[]),...(P.spunte||[])].filter(x=>ids[x.voceId]&&x.data>=dal&&!seen[x.id]&&(seen[x.id]=1)).map(x=>({id:x.id,data:x.data,importo:Math.abs(+x.importo||0),chi:"nic",tipo:ids[x.voceId],auto:true}))}
-const versTutti=()=>S.versamenti.map(x=>({...x,tipo:x.tipo||"tenore"})).concat(versNicPers());
+const versTutti=()=>S.versamenti.map(x=>({...x,tipo:x.tipo||"tenore"})).concat(S.banca&&S.banca.session?[]:versNicPers());
 const vsMese=(m,chi)=>versTutti().filter(x=>ym(x.data)===m&&(!chi||x.chi===chi));
 function vers(m,chi,tipo){const L=vsMese(m,chi);if(chi==="chiara"){const T=sumV(L),t=Math.min(T,dueJ(m).chiara);return tipo==="tenore"?t:tipo==="fondo"?Math.round((T-t)*100)/100:T}return sumV(tipo?L.filter(x=>x.tipo===tipo):L)}
 const sumV=l=>l.reduce((t,x)=>t+x.importo,0);
@@ -780,7 +780,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 11:03</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 11:05</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
@@ -959,10 +959,14 @@ function formCliente(c){const ci=cInfo(c);
 function ingest(mov,conto){
         let nS=0,nI=0,nF=0,nT=0,dup=0;
         mov.forEach(m=>{const k=m.k;if(S.importati[k]){dup++;return}S.importati[k]=1;
-          if(m.importo>0){if(conto!=="piva")return;const cli=clienteDa(m.desc);
+          if(m.importo>0){
+            if(conto==="cointestato"){const d0=m.desc.toLowerCase(),chi=/^(chiara|melotti)/.test(d0)?"chiara":/^(donadio|nicholas|nic\b)/.test(d0)?"nic":/chiara|melotti/.test(d0)?"chiara":/donadio|nicholas/.test(d0)?"nic":null;if(!chi)return;
+              S.versamenti.push({id:uid(),data:m.data,chi,tipo:chi==="nic"&&/risparm|fondo|deposito/.test(d0)?"fondo":"tenore",importo:m.importo,desc:m.desc});nI++;return}
+            if(conto!=="piva")return;const cli=clienteDa(m.desc);
             const att=S.incassi.find(i=>i.stato==="atteso"&&Math.abs(i.importo-m.importo)<1&&(!cli||i.cliente===cli));if(att){att.stato="incassato";att.data=m.data;att.desc=m.desc;nI++;return}
             S.incassi.push({id:uid(),data:m.data,cliente:cli||"",importo:m.importo,stato:"incassato",fonte:"import",desc:m.desc});nI++;return}
           const d=m.desc.toLowerCase();
+          if(conto==="cointestato"&&/conto deposito|deposito senza vincoli/.test(d)){const fe=S.progetti.find(p=>p.auto)||S.progetti[0];if(fe)fe.mov.push({id:uid(),data:m.data,nota:m.desc,importo:Math.abs(m.importo)});nF++;return}
           if(/\btasse\b/.test(d)){
             const imp=Math.abs(m.importo),{due,cov}=copertura();
             const ids=S.incassi.filter(i=>i.stato==="incassato"&&i.cliente&&d.includes(i.cliente.toLowerCase())&&(due[i.id]||0)-(cov[i.id]||0)>0.005).map(i=>i.id);
@@ -991,26 +995,26 @@ async function collegaBanca(){
 }
 let syncInCorso=false;
 async function syncBanca(manuale,recupera){
-  const b=S.banca,SS=S,J=joint;if(!b||!b.session)return;
+  const b=S.banca,SS=S,J=joint,PF=joint?"rev|":"bper|";if(!b||!b.session)return;
   if(syncInCorso){if(manuale)toast("Sto già aggiornando…");return}
   if(manuale){toast("Aggiorno da BPER…");document.querySelectorAll("[data-act=sync]").forEach(x=>{x.classList.add("gira")})}
   if(b.validUntil&&new Date(b.validUntil)<new Date()){if(manuale)toast("Collegamento scaduto: ricollega BPER");return}
   syncInCorso=true;
   try{
-    const from=recupera?new Date(Date.now()-8*864e5).toISOString().slice(0,10):b.ultimoSync?new Date(new Date(b.ultimoSync)-5*864e5).toISOString().slice(0,10):todayISO().slice(0,8)+"01";
+    const from=recupera?(J?(S.settings.tasseDal||"2026-12-01"):new Date(Date.now()-8*864e5).toISOString().slice(0,10)):b.ultimoSync?new Date(new Date(b.ultimoSync)-5*864e5).toISOString().slice(0,10):todayISO().slice(0,8)+"01";
     const r=await api("tx",{session_id:b.session,date_from:from,presente:true});
     if(S!==SS)return;
     if(r.stato!=="AUTHORIZED"){b.stato=r.stato;save();render();if(manuale)toast("BPER va ricollegata");return}
     if(r.valid_until)b.validUntil=r.valid_until;
-    if(recupera){const pres=m=>{const a=Math.abs(m.importo);return S.spese.some(x=>x.desc===m.desc&&Math.abs(x.importo-a)<0.005)||S.incassi.some(x=>x.desc===m.desc&&Math.abs(x.importo-a)<0.005)||S.tasse.some(x=>x.nota===m.desc)||S.progetti.some(p=>(p.mov||[]).some(y=>y.nota===m.desc||(y.nota||"").endsWith(m.desc)))};
-      r.tx.forEach(m=>{if(S.importati["bper|"+m.id]&&!pres(m))delete S.importati["bper|"+m.id]})}
-    b.diag={at:new Date().toISOString(),da:from,n:r.tx.length,ultimi:r.tx.slice().sort((x,y)=>y.data.localeCompare(x.data)).slice(0,6).map(m=>({data:m.data,importo:m.importo,desc:m.desc,gia:!!S.importati["bper|"+m.id]})),attesa:(r.inAttesa||[]).slice(0,6).map(m=>({data:m.data,importo:m.importo,desc:m.desc,stato:m.stato}))};
+    if(recupera){const pres=m=>{const a=Math.abs(m.importo);return S.spese.some(x=>x.desc===m.desc&&Math.abs(x.importo-a)<0.005)||S.incassi.some(x=>x.desc===m.desc&&Math.abs(x.importo-a)<0.005)||S.tasse.some(x=>x.nota===m.desc)||(S.versamenti||[]).some(x=>x.desc===m.desc&&Math.abs(x.importo-a)<0.005)||S.progetti.some(p=>(p.mov||[]).some(y=>y.nota===m.desc||(y.nota||"").endsWith(m.desc)))};
+      r.tx.forEach(m=>{if(S.importati[PF+m.id]&&!pres(m))delete S.importati[PF+m.id]})}
+    b.diag={at:new Date().toISOString(),da:from,n:r.tx.length,ultimi:r.tx.slice().sort((x,y)=>y.data.localeCompare(x.data)).slice(0,6).map(m=>({data:m.data,importo:m.importo,desc:m.desc,gia:!!S.importati[PF+m.id]})),attesa:(r.inAttesa||[]).slice(0,6).map(m=>({data:m.data,importo:m.importo,desc:m.desc,stato:m.stato}))};
     const att=b.att=b.att||{};
-    const pend=(r.inAttesa||[]).map(m=>{const id="att|"+m.importo+"|"+(m.desc||"").slice(0,30)+"|"+m.data;if(!S.importati["bper|"+id])att[id]={importo:m.importo,desc:m.desc||"",data:m.data};return {...m,id}});
-    const bk=[];r.tx.forEach(m=>{const k="bper|"+m.id;if(S.importati[k]){bk.push(m);return}
+    const pend=(r.inAttesa||[]).map(m=>{const id="att|"+m.importo+"|"+(m.desc||"").slice(0,30)+"|"+m.data;if(!S.importati[PF+id])att[id]={importo:m.importo,desc:m.desc||"",data:m.data};return {...m,id}});
+    const bk=[];r.tx.forEach(m=>{const k=PF+m.id;if(S.importati[k]){bk.push(m);return}
       const hit=Object.keys(att).find(ak=>Math.abs(att[ak].importo-m.importo)<0.005&&(!att[ak].desc||att[ak].desc.slice(0,15)===(m.desc||"").slice(0,15)));
       if(hit&&!pend.some(p=>p.id===hit)){S.importati[k]=1;delete att[hit]}else bk.push(m)});
-    const n=ingest(pend.concat(bk).map(m=>({...m,k:(J?"rev|":"bper|")+m.id})),J?"cointestato":"piva");
+    const n=ingest(pend.concat(bk).map(m=>({...m,k:PF+m.id})),J?"cointestato":"piva");
     b.ultimoSync=new Date().toISOString();b.stato="AUTHORIZED";b.syncErr="";S.ultimoAggiornamento=todayISO();
     try{const sl=await api("saldo",{session_id:b.session,presente:true});if(S!==SS)return;if(sl&&typeof sl.saldo==="number"){b.saldo=sl.saldo;b.saldoAt=new Date().toISOString();b.saldoAuto=true;b.saldoTipo=(sl.conti&&sl.conti[0]&&sl.conti[0].tipo)||"?";b.saldoErr="";b.syncErr=""}else{b.saldoErr="BPER non ha mandato il saldo"}}catch(e){b.saldoErr=/multiplicity|exceed|rate/i.test(e.message||"")?"BPER ha finito le letture consentite per oggi, riprova domani":(e.message||"errore")}
     save(true);render();
