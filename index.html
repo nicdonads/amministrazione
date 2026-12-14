@@ -366,10 +366,10 @@ function meseLabel(m){const[y,mm]=m.split("-");return MESI[+mm-1]+" "+y}
 function shiftM(m,d){let[y,mm]=m.split("-").map(Number);mm+=d;while(mm<1){mm+=12;y--}while(mm>12){mm-=12;y++}return y+"-"+String(mm).padStart(2,"0")}
 
 /* ===== UI ===== */
-const ICON={mov:'<path d="M7 4v14m0 0l-3-3m3 3l3-3M17 20V6m0 0l-3 3m3-3l3 3"/>',home:'<rect x="3" y="3" width="7.5" height="9" rx="2"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="2"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="2"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="2"/>',incassi:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v8m0 0l-3.2-3.2m3.2 3.2l3.2-3.2"/>',spese:'<circle cx="12" cy="12" r="9"/><path d="M12 16.5v-8m0 0L8.8 11.7m3.2-3.2l3.2 3.2"/>',bilancio:'<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>',deposito:'<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/>',altro:'<path d="M4 7h16M4 12h16M4 17h10"/>',clienti:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 010 7M18 14.5c2.2.6 3.5 2.6 3.5 5.5"/>'};
+const ICON={mov:'<path d="M7 4v14m0 0l-3-3m3 3l3-3M17 20V6m0 0l-3 3m3-3l3 3"/>',home:'<rect x="3" y="3" width="7.5" height="9" rx="2"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="2"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="2"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="2"/>',incassi:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v8m0 0l-3.2-3.2m3.2 3.2l3.2-3.2"/>',spese:'<circle cx="12" cy="12" r="9"/><path d="M12 16.5v-8m0 0L8.8 11.7m3.2-3.2l3.2 3.2"/>',bilancio:'<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>',deposito:'<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/>',altro:'<path d="M4 7h16M4 12h16M4 17h10"/>',quote:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 010 7M18 14.5c2.2.6 3.5 2.6 3.5 5.5"/>',clienti:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 010 7M18 14.5c2.2.6 3.5 2.6 3.5 5.5"/>'};
 function renderNav(){
   const n=S.spese.filter(s=>s.cat==="Da classificare").length,nI=joint?0:S.incassi.filter(i=>!i.cliente).length;
-  document.getElementById("nav").innerHTML=(joint?[["home","Home"],["incassi","Versamenti"],["spese","Uscite"],["altro","Tenore"]]:[["home","Home"],["mov","Movimenti"],["clienti","Clienti"],["deposito","Deposito"]]).map(([k,l],ix)=>(ix===2?`<button class="plus" data-plus="1" aria-label="Aggiungi">+</button>`:"")+`<button class="${view===k?"on":""}" data-go="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>${l}${k==="spese"&&n?`<span class="dot">${n}</span>`:k==="incassi"&&nI?`<span class="dot">${nI}</span>`:k==="mov"&&(n+nI)?`<span class="dot">${n+nI}</span>`:""}</button>`).join("");
+  document.getElementById("nav").innerHTML=(joint?[["home","Home"],["mov","Movimenti"],["quote","Quote"],["deposito","Deposito"]]:[["home","Home"],["mov","Movimenti"],["clienti","Clienti"],["deposito","Deposito"]]).map(([k,l],ix)=>(ix===2?`<button class="plus" data-plus="1" aria-label="Aggiungi">+</button>`:"")+`<button class="${view===k?"on":""}" data-go="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>${l}${k==="spese"&&n?`<span class="dot">${n}</span>`:k==="incassi"&&nI?`<span class="dot">${nI}</span>`:k==="mov"&&(n+nI)?`<span class="dot">${n+nI}</span>`:""}</button>`).join("");
 }
 let _vk=null;
 function unisciCliente(da,a){if(!S.clienti||!S.clienti.includes(da))return;let ch=false;
@@ -394,9 +394,9 @@ function render(){unisciCliente("QB Games","Qubigames");unisciCliente("Dear Life
   const _y=window.scrollY;
   renderNav();
   const el=document.getElementById("app");
-  if(joint&&(view==="bilancio"||view==="deposito"))view="home";
-  if(!joint){if(view==="incassi"||view==="spese"){bilTab=view==="incassi"?"entrate":"uscite";view="mov"}if(view==="bilancio")view="mov";if(view==="altro"&&sub.altro==="clienti")sub.altro="tenore"}
-  el.innerHTML=(joint?{home:vHomeJ,incassi:vVersJ,spese:vSpese,altro:vAltro}:{home:vHome,mov:vMov,clienti:vClienti,deposito:vDeposito,altro:vAltro})[view]().replace(/^<h1>([^<]*)<\/h1>/,(m,t)=>`<div class="hdr"><h1 style="margin:0">${t}</h1><button class="hbtn" data-menu="1" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON.altro}</svg></button></div>`);
+  if(view==="incassi"||view==="spese"){bilTab=view==="incassi"?"entrate":"uscite";view="mov"}if(view==="bilancio")view="mov";
+  if(!joint){if(view==="altro"&&sub.altro==="clienti")sub.altro="tenore";if(view==="quote")view="home"}else{if(view==="clienti")view="home"}
+  el.innerHTML=(joint?{home:vHome,mov:vMov,quote:vQuote,deposito:vDeposito,altro:vAltro}:{home:vHome,mov:vMov,clienti:vClienti,deposito:vDeposito,altro:vAltro})[view]().replace(/^<h1>([^<]*)<\/h1>/,(m,t)=>`<div class="hdr"><h1 style="margin:0">${t}</h1><button class="hbtn" data-menu="1" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON.altro}</svg></button></div>`);
   document.getElementById("fab").style.display="none";
   const _k=view+"|"+(typeof sub!=="undefined"&&sub?sub.altro:"")+"|"+(typeof movTab!=="undefined"?movTab:"")+"|"+(typeof bilTab!=="undefined"?bilTab:"")+"|"+(typeof curM!=="undefined"?curM:"");
   if(_k!==_vk){_vk=_k;window.scrollTo(0,0)}else window.scrollTo(0,_y);
@@ -438,17 +438,20 @@ function vHome(){
   const mn=meseLabel(m).split(" ")[0],futuro=m>mNow,passato=m<mNow;
   const mnav=`<span class="mpill"><button data-m="-1" aria-label="Mese prima"><svg width="9" height="14" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 1.5 2 7l5 5.5"/></svg></button><b>${mn}${m.slice(0,4)!==mNow.slice(0,4)?" "+m.slice(2,4):""}</b><button data-m="1" aria-label="Mese dopo"><svg width="9" height="14" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 1.5 7 7l-5 5.5"/></svg></button></span>`;
   let out=`<h1>Home</h1>`;
-  out+=bancaBanner();
+  if(!joint)out+=bancaBanner();
   const ncB=nc?`<div class="banner warn row" style="justify-content:space-between"><b>${nc} moviment${nc===1?"o":"i"} da classificare.</b><button class="btn sm" data-go="${S.spese.some(x=>x.cat==='Da classificare')?'spese':'incassi'}" style="flex:none">Classifica</button></div>`:"";
   let nm=disp;
   if(futuro)nm=0;
-  if(sal===null)out+=`<div class="glass"><div class="between" style="align-items:center"><h2 style="margin:0">Netto rimanente</h2>${mnav}</div><div class="small" style="margin:8px 0">Mi serve il saldo di BPER per calcolarlo.${S.banca&&S.banca.saldoErr?`<div class="muted" style="margin-top:4px">Lettura automatica: ${esc(S.banca.saldoErr)}</div>`:""}</div><div class="actions"><button class="btn lime sm" data-act="saldo">Inserisci saldo</button></div></div>`;
+  if(joint){const vn=sumV(vsMese(m,"nic")),vc=sumV(vsMese(m,"chiara")),vt=vn+vc,uscJ=sumV(spMese(m)),dJ=dueJ(m),ab=Math.abs(vt-uscJ).toFixed(2).split("."),ii=new Intl.NumberFormat("it-IT",{useGrouping:"always"}).format(+ab[0]),rJ=risItems(d=>ym(d)===m).reduce((t,i)=>t+i.imp,0),uJ=Math.max(0,uscJ-catMese(m).risp);
+    out+=`<div class="glass"><div class="between" style="align-items:center"><h2 style="margin:0">In cassa sul conto</h2>${mnav}</div><div class="heronum" style="${vt-uscJ<0?"color:var(--bad)":""}">${vt-uscJ<0?"−":""}${ii}<span class="cents">,${ab[1]}</span> <span class="eurs">€</span></div>
+    <div style="margin:0 0 ${homeOpen?"14px":"0"}"><button class="btn ghost sm" style="width:100%" data-act="homeToggle">${homeOpen?"Nascondi dettaglio ▴":"Dettaglio ▾"}</button></div>${homeOpen?`<div class="grid2"><div class="card kc" style="--k:#7bd88f"><div class="muted small">Versato</div><div class="big">${eur(vt)}</div><div class="small muted">su ${eur(dJ.all)} dovuti</div></div><div class="card kc" style="--k:#ff7a6e;cursor:pointer" data-gocard="mov"><div class="muted small">Uscite</div><div class="big">${eur(uJ)}</div><div class="small muted">${vt?Math.round(uJ/vt*100)+"% del versato":"&nbsp;"}</div></div><div class="card kc" style="--k:#b79cff;cursor:pointer" data-gocard="quote"><div class="muted small">Da versare</div><div class="big">${eur(Math.max(0,dJ.all-vt))}</div><div class="small muted">Nic ${eur(Math.max(0,dJ.nic-vn))} · Chiara ${eur(Math.max(0,dJ.chiara-vc))}</div></div><div class="card kc" style="--k:#6cc8f0;cursor:pointer" data-gocard="mov"><div class="muted small">Risparmi</div><div class="big">${eur(rJ)}</div><div class="small muted">${vt?Math.round(rJ/vt*100)+"% del versato":"&nbsp;"}</div></div></div>`:""}</div>`}
+  else if(sal===null)out+=`<div class="glass"><div class="between" style="align-items:center"><h2 style="margin:0">Netto rimanente</h2>${mnav}</div><div class="small" style="margin:8px 0">Mi serve il saldo di BPER per calcolarlo.${S.banca&&S.banca.saldoErr?`<div class="muted" style="margin-top:4px">Lettura automatica: ${esc(S.banca.saldoErr)}</div>`:""}</div><div class="actions"><button class="btn lime sm" data-act="saldo">Inserisci saldo</button></div></div>`;
   else if(!passato){const ab=Math.abs(nm).toFixed(2).split("."),ii=new Intl.NumberFormat("it-IT",{useGrouping:"always"}).format(+ab[0]);
     out+=`<div class="glass"><div class="between" style="align-items:center"><h2 style="margin:0">Netto rimanente</h2>${mnav}</div><div class="heronum" style="${nm<0?"color:var(--bad)":""}">${nm<0?"−":""}${ii}<span class="cents">,${ab[1]}</span> <span class="eurs">€</span></div>${!futuro&&S.banca&&S.banca.session?`<div class="muted small bperline" style="margin:-22px 0 32px;cursor:pointer" data-act="sync"><button class="btn x" style="padding:0;font-size:13px;font-weight:400" data-act="sync">BPER ${ob===null?"mai aggiornata":ob<1?"aggiornata ora":ob<48?ob+" ore fa":Math.floor(ob/24)+" giorni fa"} ↻</button></div>`:""}${!futuro&&tas>0?`<div class="small muted" style="margin:-14px 0 14px;line-height:1.6">Saldo BPER ${eur2(sal)}<br>− tasse da mettere da parte ${eur2(tas)}</div>`:""}
 
     ${futuro?"":`<div style="margin:0 0 ${homeOpen?"14px":"0"}"><button class="btn ghost sm" style="width:100%" data-act="homeToggle">${homeOpen?"Nascondi dettaglio ▴":"Dettaglio ▾"}</button></div>${homeOpen?boxesMese(m,m===mNow)+`<div style="margin-top:12px"><button class="btn ghost sm" style="width:100%" data-act="saldo">Modifica saldo</button></div>`:""}`}</div>`}
   else out+=`<div class="glass"><div class="between" style="align-items:center"><h2 style="margin:0">Riepilogo</h2>${mnav}</div><div style="margin-top:14px">${boxesMese(m,false)}</div></div>`;
-  if(sal===null)out+=``+boxesMese(m,m===mNow);
+  if(sal===null&&!joint)out+=``+boxesMese(m,m===mNow);
   out+=ncB;
   const dap0=voci().filter(v=>v.tipo==="fissa"&&attiva(v,m)&&+v.importo>0&&!pagataVoce(v,m)&&!(secDi(v)&&secDi(v).annuale)).sort((a,b)=>(gNum(a)||99)-(gNum(b)||99)||b.importo-a.importo);
   const annSec=S.tenore.filter(sc=>sc.annuale&&sc.voci.some(v=>+v.importo>0)&&!spAll(m).find(s=>s.secId===sc.id));
@@ -502,6 +505,10 @@ function bilancioView(o){
     it.forEach(i=>{const k=anno?+i.d.slice(5,7)-1:+i.d.slice(8,10)-1;if(k>=0&&k<arr.length)arr[k]+=i.imp});
     const mesiAtt=arr.filter(v=>v>0).length||1;
     return `<div class="glass blue">${mseg("Risparmiato")}<div class="big" style="margin:4px 0 8px">${eur(tot)}</div><div class="small muted" style="margin-bottom:14px">${(()=>{const bi=anno?(baseAnno(annoH)||{}).inc:incassati().filter(i=>ym(i.data)===curM).reduce((t,i)=>t+i.importo,0);return bi>0?Math.round(tot/bi*100)+"% dell'incassato":"&nbsp;"})()}</div>${navRow}${lista(raggruppa(it.map(i=>({n:i.n,v:i.imp}))),"#6cc8f0",false)}</div>`+(anno?risCards(it,"Nessun risparmio in questo periodo.",true):"")}
+  if(joint&&bilTab==="entrate"){
+    const vv=S.versamenti.filter(x=>anno?x.data.startsWith(String(annoH)):ym(x.data)===curM),vn=sumV(vv.filter(x=>x.chi==="nic")),vc=sumV(vv.filter(x=>x.chi==="chiara")),tv=vn+vc,dd=dueJ(curM);
+    return `<div class="glass">${mseg("Versato")}<div class="big" style="margin:4px 0 8px">${eur(tv)}</div><div class="small muted" style="margin-bottom:14px">${anno?"&nbsp;":"su <b style=\"color:var(--nero)\">"+eur(dd.all)+"</b> dovuti"}</div>${navRow}${lista([{n:"Nic",v:vn},{n:"Chiara",v:vc}].filter(r=>r.v>0).sort((a,b)=>b.v-a.v),"#d6f26b",false)}</div>`;
+  }
   if(bilTab==="entrate"){
     const det=(o.det||[]).slice().sort((a,b)=>b.data.localeCompare(a.data)),td=det.reduce((t,i)=>t+i.importo,0),sh=bilDet?det:det.slice(0,8);
     const cli={};det.forEach(i=>{const k=i.cliente||"Da abbinare";cli[k]=(cli[k]||0)+i.importo});
@@ -531,7 +538,8 @@ function vMese(m){
 }
 function cardAbbina(){const incNo=S.incassi.filter(i=>!i.cliente).sort((a,b)=>b.data.localeCompare(a.data));return incNo.length?`<div class="card alert"><h2>Da abbinare</h2><div class="list">${incNo.map(i=>`<div><div class="between"><span class="ellipsis">${esc(i.desc||"Entrata")}</span><span class="num" style="color:var(--ok)">+${eur2(i.importo)}</span></div><div class="small muted">${i.data.split("-").reverse().join("/")}</div><div class="row" style="margin-top:6px"><select class="grow" data-abbina="${i.id}"><option value="">Di quale cliente?</option>${S.clienti.map(c=>`<option>${esc(c)}</option>`).join("")}<option value="__new">+ Nuovo cliente</option><option value="__cash">Cashback BPER (senza tasse)</option><option value="__no">Non è un incasso (rimuovi)</option></select></div></div>`).join("")}</div></div>`:""}
 function dettMov(){const mese=homeTab==="mese",per=d=>mese?ym(d)===curM:d.startsWith(String(annoH));let rows=[];
-  if(bilTab==="entrate"){rows=incassati().filter(i=>per(i.data)).map(i=>({d:i.data,n:i.desc||i.cliente||"Da abbinare",sub:i.desc&&i.cliente?i.cliente:"",v:i.importo,sg:"+",col:"var(--ok)",ed:`data-edit-inc="${i.id}"`}))}
+  if(joint&&bilTab==="entrate")rows=S.versamenti.filter(x=>per(x.data)).map(x=>({d:x.data,n:x.chi==="nic"?"Nic":"Chiara",sub:"Versamento",v:x.importo,sg:"+",col:"var(--ok)",ed:`data-edit-vers="${x.id}"`}));
+  else if(bilTab==="entrate"){rows=incassati().filter(i=>per(i.data)).map(i=>({d:i.data,n:i.desc||i.cliente||"Da abbinare",sub:i.desc&&i.cliente?i.cliente:"",v:i.importo,sg:"+",col:"var(--ok)",ed:`data-edit-inc="${i.id}"`}))}
   else if(bilTab==="uscite")rows=S.spese.filter(x=>per(x.data)&&!eRisp(x)).map(x=>({d:x.data,n:x.desc,sub:tipoLab(x),cc:x.cat,v:x.importo,sg:"-",col:"",ed:`data-edit-sp="${x.id}"`}));
   else{rows=risItems(per).map(i=>({d:i.d,n:i.desc||i.n,sub:i.desc&&i.desc!==i.n?i.n:"",v:i.imp,sg:"",col:"",ed:""}))}
   rows.sort((a,b)=>b.d.localeCompare(a.d));
@@ -556,7 +564,7 @@ function boxExtra(){const E=extraAccantonato(),has=E.R.length>0,st=S.settings,ma
   ${manca?`<div class="small muted" style="margin-top:8px">Manca l'incassato 2026 fino a novembre: la stima è bassa.</div>`:""}
   <div class="actions"><button class="btn ghost sm" data-sub-go="impostazioni">Modifica dati</button></div>
   ${rows?`<details style="margin-top:10px"><summary>Calcolo per anno</summary><div class="list">${rows}</div></details>`:""}</div>`}
-function progettiCards(){let out=fondoTasse()+boxExtra(),k=0;
+function progettiCards(){let out=joint?"":fondoTasse()+boxExtra(),k=0;
   S.progetti.forEach(p=>{const f=fondo(p),col=p.auto?"#6cc8f0":FCOL[k++%FCOL.length];
     out+=fondoBox({nome:p.nome,saldo:f.saldo,col,pct:f.obiettivo?Math.round(f.saldo/f.obiettivo*100)+"%":"",
       mid:f.obiettivo?(()=>{const sl=Math.max(f.saldo,0),tg=f.obiettivo,tot=Math.max(sl,tg),ov=sl>tg;return `<div class="bar" style="display:flex"><i style="width:${Math.min(sl,tg)/tot*100}%;border-radius:0"></i>${ov?`<i style="width:${(sl-tg)/tot*100}%;background:#2e8b57;border-radius:0;border-left:3px solid #fff7d6"></i>`:""}</div><div class="small muted">obiettivo ${eur(tg)}</div>`})():"",
@@ -573,7 +581,7 @@ function vAnno(){
   return bilancioView({nav:"ya",titolo:y,inc,usc,lab:MESI.map(m=>m[0].toUpperCase()),rows:Object.entries(by).map(([n,v])=>({n,v,b:0})),den:nm,unit:"al mese",det:incassati().filter(i=>i.data.startsWith(y)),per:"dell'anno",budget:false});
 }
 function cardDeposito(){
-  const T=tasseStato(),tot=T.saldo+S.progetti.reduce((a,p)=>a+fondo(p).saldo,0);
+  const T=joint?{saldo:0}:tasseStato(),tot=T.saldo+S.progetti.reduce((a,p)=>a+fondo(p).saldo,0);
   return `<div class="glass"><h2 style="margin:0">Conto deposito</h2><div class="heronum sm">${eur(tot)}</div></div>`;
 }
 function risItems(match){const out=[];
@@ -724,6 +732,8 @@ function vHomeJ(){
   <div class="glass"><h2 style="margin:0">Da versare questo mese</h2><div class="heronum sm">${eur(d.all)}</div><div class="muted small">${d.q.nic}% Nic ${eur(d.nic)} · ${d.q.chiara}% Chiara ${eur(d.chiara)}</div></div>
   <div class="grid2">${personaBox("Nic","#c2f970",vn,d.nic)}${personaBox("Chiara","#b79cff",vc,d.chiara)}</div>
   <div class="card white"><div class="between"><h2 style="margin:0">In cassa sul conto</h2><b class="num">${eur(vt-usc)}</b></div><div class="small muted" style="margin-top:6px">versato ${eur(vt)} · uscito ${eur(usc)} · fisse ancora da pagare ${eur(fx.nonPag)}</div><div class="actions" style="margin-top:12px"><button class="btn sm" style="background:#0b0d0a;color:#c2f970" data-act="newvers">+ Versamento</button>${nc?`<button class="btn ghost sm" style="color:#0b0d0a;border-color:#0b0d0a" data-go="spese">${nc} da classificare</button>`:""}</div></div>`}
+function vQuote(){const m=curM,d=dueJ(m),vn=sumV(vsMese(m,"nic")),vc=sumV(vsMese(m,"chiara"));
+  return `<h1>Quote</h1><div class="glass"><div class="between" style="align-items:center"><h2 style="margin:0">Da versare</h2>${mpillM(m)}</div><div class="heronum sm">${eur(d.all)}</div><div class="muted small">${d.q.nic}% Nic ${eur(d.nic)} · ${d.q.chiara}% Chiara ${eur(d.chiara)}</div></div><div class="grid2">${personaBox("Nic","#c2f970",vn,d.nic)}${personaBox("Chiara","#b79cff",vc,d.chiara)}</div>`+quoteHtml()}
 function vVersJ(){
   const m=curM,d=dueJ(m),l=vsMese(m).sort((a,b)=>b.data.localeCompare(a.data)),vn=sumV(vsMese(m,"nic")),vc=sumV(vsMese(m,"chiara"));
   return `<h1>Versamenti</h1><div class="monthnav"><button class="btn ghost sm" data-m="-1">‹</button><b>${meseLabel(m)}</b><button class="btn ghost sm" data-m="1">›</button></div>
@@ -751,7 +761,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 11:20</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 12:10</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
@@ -768,7 +778,7 @@ function ask(label,def){return new Promise(res=>{sheet(`<h2>${esc(label)}</h2><i
 function chiedi(label){return new Promise(res=>{sheet(`<h2>${esc(label)}</h2><div class="actions"><button class="btn" id="f-ok">Sì</button><button class="btn ghost" id="f-no">No</button></div>`,(el,close)=>{el.querySelector("#f-ok").onclick=()=>{close();res(true)};el.querySelector("#f-no").onclick=()=>{close();res(false)}})})}
 function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
 function fabMenu(){
-  if(joint)return sheet(`<h2>Aggiungi</h2><div class="list"><div><button class="btn" style="width:100%;background:#7bd88f;color:#141a0a" data-k="vers">Versamento</button></div><div><button class="btn" style="width:100%;background:#ff7a6e;color:#141a0a" data-k="spesa">Uscita</button></div><div><button class="btn ghost" style="width:100%" data-k="import">Importa estratto conto</button></div></div>`,(el,close)=>{el.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{close();({vers:()=>formVers(),spesa:()=>formSpesa(),import:formImport})[b.dataset.k]()})});
+  if(joint)return sheet(`<h2>Aggiungi</h2><div class="list"><div><button class="btn" style="width:100%;background:#7bd88f;color:#141a0a" data-k="vers">Versamento</button></div><div><button class="btn" style="width:100%;background:#ff7a6e;color:#141a0a" data-k="spesa">Uscita</button></div><div><button class="btn" style="width:100%;background:#6cc8f0;color:#141a0a" data-k="risparmia">Risparmia</button></div><div><button class="btn ghost" style="width:100%" data-k="import">Importa estratto conto</button></div></div>`,(el,close)=>{el.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{close();({vers:()=>formVers(),spesa:()=>formSpesa(),risparmia:formRisparmia,import:formImport})[b.dataset.k]()})});
   sheet(`<h2>Aggiungi</h2><div class="list">
   <div><button class="btn" style="width:100%;background:#7bd88f;color:#141a0a" data-k="incasso">Incassato</button></div>
   <div><button class="btn" style="width:100%;background:#ff7a6e;color:#141a0a" data-k="spesa">Uscita</button></div>
