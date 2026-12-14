@@ -241,7 +241,7 @@ const cInfo=c=>S.clientiInfo[c]||{attivo:true,mensile:""};
 const prevC=(c,m)=>{const x=cInfo(c),mm=x.mensileM||{},k=Object.keys(mm).filter(q=>q<=m).sort().pop();return k!==undefined?(+mm[k]||0):(+x.mensile||0)};
 const attivoC=(c,m)=>{const x=cInfo(c),mm=x.attivoM||{},k=Object.keys(mm).filter(q=>q<=m).sort().pop();return k!==undefined?!!mm[k]:x.attivo!==false};
 if(!joint){autoAbbina()}
-let spOpen=false,dapTab="da",uscRic=false,uscAll=false,dapOpen=false,homeOpen=false,tenOpen={},tenOrd=false,bilDet=false,bilTab="entrate",movTab="entrate";
+let depSet=false,spOpen=false,dapTab="da",uscRic=false,uscAll=false,dapOpen=false,homeOpen=false,tenOpen={},tenOrd=false,bilDet=false,bilTab="entrate",movTab="entrate";
 let dettOpen=false, view="home", sub={tasse:"riepilogo",altro:"tenore"}, curM=ym(todayISO()), anno=String(new Date().getFullYear()), homeTab="mese", annoH=String(new Date().getFullYear());
 try{const _n=JSON.parse(localStorage.getItem(KEY+"_nav")||"null");if(_n){if(_n.view)view=_n.view;if(_n.sub)sub={...sub,..._n.sub};if(_n.curM)curM=_n.curM;if(_n.annoH)annoH=_n.annoH;if(_n.homeTab)homeTab=_n.homeTab;if(_n.bilTab)bilTab=_n.bilTab;if(_n.movTab)movTab=_n.movTab;if(_n.anno!==undefined)anno=_n.anno}}catch(e){}
 
@@ -583,7 +583,7 @@ function progettiCards(){let out=joint?"":fondoTasse()+boxExtra(),k=0;
       n:p.mov.length,rows:p.mov.slice().reverse().map(x=>`<div class="row"><div class="grow"><div class="ellipsis">${esc(x.nota)}</div><div class="small muted">${x.data.split("-").reverse().join("/")}</div></div><span class="num">${x.importo<0?"−":"+"}${eur2(Math.abs(x.importo))}</span></div>`).join("")})});
   out+=`<button class="btn ghost" data-act="addproj">+ Nuovo progetto</button>`;
   return out}
-function vDeposito(){return `<h1>Deposito</h1>`+cardDeposito()+(joint?`<div class="card"><h2>Fondo di coppia</h2><label>Mesi di fondo da mettere da parte</label><input inputmode="decimal" data-mesif="1" value="${S.settings.mesiFondo||0}"><div class="small muted" style="margin-top:6px">${eur2(dueJ().fon)} al mese in 12 mesi</div><label>Tasso annuo del conto deposito %</label><input inputmode="decimal" data-tasso="1" value="${String((S.deposito||{tasso:1.5}).tasso).replace(".",",")}"></div>`:"")+progettiCards()}
+function vDeposito(){return `<h1>Deposito</h1>`+cardDeposito()+progettiCards()}
 function vAnno(){
   const y=annoH, inc=Array(12).fill(0), usc=Array(12).fill(0), by={};
   incassati().filter(i=>i.data.startsWith(y)).forEach(i=>inc[+i.data.slice(5,7)-1]+=nettoDi(i));
@@ -594,7 +594,7 @@ function vAnno(){
 function cardDeposito(){
   depAuto();
   const T=joint?{saldo:0}:tasseStato(),tot=T.saldo+S.progetti.reduce((a,p)=>a+fondo(p).saldo,0);
-  if(joint){const I=depInt(tot);return `<div class="glass"><h2 style="margin:0">Conto deposito</h2><div class="heronum sm">${eur2(tot)}</div><div class="actions" style="margin-top:12px"><button class="btn ghost sm" data-act="depSaldo">Aggiorna saldo</button></div></div>`}
+  if(joint){const I=depInt(tot);return `<div class="glass"><h2 style="margin:0">Conto deposito</h2><div class="heronum sm">${eur2(tot)}</div><div class="actions" style="margin-top:12px"><button class="btn ghost sm" data-act="depSaldo">Aggiorna saldo</button><button class="btn ghost sm" data-act="depSet">Settaggi ${depSet?"▴":"▾"}</button></div>${depSet?`<label>Mesi di fondo da mettere da parte</label><input inputmode="decimal" data-mesif="1" value="${S.settings.mesiFondo||0}"><div class="small muted" style="margin-top:6px">${eur2(dueJ().fon)} al mese in 12 mesi</div><label>Tasso annuo %</label><input inputmode="decimal" data-tasso="1" value="${String((S.deposito||{tasso:1.5}).tasso).replace(".",",")}">`:""}</div>`}
   return `<div class="glass"><h2 style="margin:0">Conto deposito</h2><div class="heronum sm">${eur(tot)}</div></div>`;
 }
 function depInt(tot){const D=S.deposito||{tasso:1.5,da:todayISO()},gg=Math.max(0,Math.round((new Date(todayISO())-new Date(D.da))/864e5));return {tasso:D.tasso,da:D.da,gg,mat:Math.round(tot*D.tasso/100/365*gg*100)/100}}
@@ -798,7 +798,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 13:23</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 13:24</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
@@ -1141,6 +1141,7 @@ document.addEventListener("click",e=>{
   if(d.delcli){S.clienti.splice(+d.delcli,1);save();return render()}
   const act=d.act;if(!act)return;
   if(act==="saldo"){ask("Saldo BPER di oggi in €",S.banca&&typeof S.banca.saldo==="number"?String(S.banca.saldo).replace(".",","):"").then(v=>{if(v===null||v==="")return;S.banca=S.banca||{};S.banca.saldo=num(v);S.banca.saldoAt=new Date().toISOString();save();render()});return}
+  if(act==="depSet"){depSet=!depSet;render();return}
   if(act==="spToggle"){spOpen=!spOpen;render();return}
   if(act==="homeToggle"){homeOpen=!homeOpen;render();return}
   if(act==="dettToggle"){dettOpen=!dettOpen;render();return}
