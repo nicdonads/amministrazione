@@ -572,7 +572,7 @@ function progettiCards(){let out=joint?"":fondoTasse()+boxExtra(),k=0;
       n:p.mov.length,rows:p.mov.slice().reverse().map(x=>`<div class="row"><div class="grow"><div class="ellipsis">${esc(x.nota)}</div><div class="small muted">${x.data.split("-").reverse().join("/")}</div></div><span class="num">${x.importo<0?"−":"+"}${eur2(Math.abs(x.importo))}</span></div>`).join("")})});
   out+=`<button class="btn ghost" data-act="addproj">+ Nuovo progetto</button>`;
   return out}
-function vDeposito(){return `<h1>Deposito</h1>`+cardDeposito()+progettiCards()}
+function vDeposito(){return `<h1>Deposito</h1>`+cardDeposito()+(joint?`<div class="card"><h2>Fondo di coppia</h2><label>Mesi di fondo da mettere da parte</label><input inputmode="decimal" data-mesif="1" value="${S.settings.mesiFondo||0}"><div class="small muted" style="margin-top:6px">${eur2(dueJ().fon)} al mese in 12 mesi</div></div>`:"")+progettiCards()}
 function vAnno(){
   const y=annoH, inc=Array(12).fill(0), usc=Array(12).fill(0), by={};
   incassati().filter(i=>i.data.startsWith(y)).forEach(i=>inc[+i.data.slice(5,7)-1]+=nettoDi(i));
@@ -657,13 +657,20 @@ function vTasse(){
   <div class="card"><h2>Movimenti</h2><div class="list">${mov.map(t=>`<div class="row">${ico(t.nota||(t.tipo==="f24"?"F24":"Accantonamento"),t.tipo==="f24"?"":"in")}<div class="grow"><div class="ellipsis">${esc(t.nota||(t.tipo==="f24"?"F24":"Accantonamento"))}</div><div class="small muted">${t.data.split("-").reverse().join("/")}</div></div><span class="num" style="color:${t.tipo==="f24"?"var(--bad)":"var(--ok)"}">${t.tipo==="f24"?"−":"+"}${eur2(t.importo)}</span><button class="btn x" data-del-tax="${t.id}">✕</button></div>`).join("")}</div></div>`;
   return out;
 }
+function bancaCard(){const BN=joint?"Revolut":"BPER";return `<div class="card"><h2>Banca ${BN}</h2>
+      <label>Codice dell'app</label><input type="password" id="codice" value="${esc(codiceApp())}" placeholder="Lo stesso che hai messo su Vercel" autocomplete="off">
+      ${joint?"":`<label>Tipo di conto</label><select data-psu><option value="personal" ${(S.banca&&S.banca.psu)!=="business"?"selected":""}>Personale</option><option value="business" ${(S.banca&&S.banca.psu)==="business"?"selected":""}>Business</option></select>`}
+      <div class="small muted" style="margin-top:10px">${S.banca&&S.banca.session?`Collegata${S.banca.conti&&S.banca.conti.length?" (conto …"+esc(S.banca.conti.map(c=>c.fine).join(", …"))+")":""} fino al ${new Date(S.banca.validUntil).toLocaleDateString("it-IT")}. Ultimo aggiornamento: ${S.banca.ultimoSync?new Date(S.banca.ultimoSync).toLocaleString("it-IT"):"mai"}.`:"Non collegata."}</div>
+      <div class="actions"><button class="btn sm" data-act="collega">${S.banca&&S.banca.session?"Ricollega":"Collega "+BN}</button>${S.banca&&S.banca.session?`<button class="btn ghost sm" data-act="sync">Aggiorna ora</button><button class="btn ghost sm" data-act="recupera">Recupera spariti</button><button class="btn ghost sm" data-act="copiacoll">Copia codice collegamento</button>`:""}</div>
+${S.banca&&S.banca.diag?`<details style="margin-top:12px"><summary class="small">Ultima lettura: ${S.banca.diag.n} movimenti${(S.banca.diag.attesa||[]).length?` · ${S.banca.diag.attesa.length} in attesa`:""}</summary><div class="small" style="margin:6px 0">${(S.banca.diag.attesa||[]).map(m=>`<div class="row"><span class="grow">${m.data.slice(8)}/${m.data.slice(5,7)} · ${esc(m.desc||"")}</span><span>${eur2(m.importo)} · in attesa</span></div>`).join("")}${S.banca.diag.ultimi.map(m=>`<div class="row muted"><span class="grow">${m.data.slice(8)}/${m.data.slice(5,7)} · ${esc(m.desc||"")}</span><span>${eur2(m.importo)} · ${m.gia?"già letto":"nuovo"}</span></div>`).join("")}</div></details>`:""}
+      <details style="margin-top:12px"><summary class="small">Hai collegato ${BN} da un altro dispositivo?</summary><div class="small muted" style="margin:6px 0">Sull'altro dispositivo premi "Copia codice collegamento", mandatelo (Note, AirDrop) e incollalo qui.</div><div class="row"><input class="grow" id="incollacoll" placeholder="Codice collegamento"><button class="btn sm" data-act="usacoll">Usa</button></div></details></div>`}
 function accCard(){return FIREBASE_CONFIG?`<div class="card"><h2>Account</h2>${user?`<div class="between" style="align-items:center"><div class="ellipsis">${esc(user.email)}</div><button class="btn ghost sm" data-act="logout">Esci</button></div>`:`<button class="btn lime" data-act="login" style="width:100%">Accedi con Google</button>`}</div>`:""}
 function catCard(){return `<div class="card"><h2>Categorie uscite variabili</h2><div class="small muted" style="margin:-4px 0 10px">Le sottocategorie delle uscite variabili. Quelle delle uscite ricorrenti si modificano nel Tenore di vita. "Da classificare" è fissa.</div>${cats().filter(c=>c!=="Da classificare").map(c=>`<div class="tv-item" style="grid-template-columns:14px 1fr 34px"><i class="cdot" style="background:${catCol(c)}"></i><input value="${esc(c)}" data-catname="${esc(c)}"><button class="btn x" data-delcat="${esc(c)}">✕</button></div>`).join("")}<div class="actions"><button class="btn ghost sm" data-act="addcat">+ Categoria</button></div></div>`}
 function backCard(){return `<div class="card"><h2>Backup</h2><div class="actions"><button class="btn ghost sm" data-act="export">Esporta backup</button><button class="btn ghost sm" data-act="restore">Ripristina backup</button><button class="btn ghost sm" data-act="restoreparz">Importa solo clienti e tenore</button></div></div>`}
 function vAltro(solo){
   const s=solo||sub.altro;
   let out=solo?`<h1>Clienti</h1>`:`<h1>Altro</h1><div class="seg">${(joint?[["tenore","Tenore di vita"],["impostazioni","Impostazioni"]]:[["tenore","Tenore di vita"],["impostazioni","Impostazioni"]]).map(([k,l])=>`<button class="${s===k?"on":""}" data-sub="${k}">${l}</button>`).join("")}</div>`;
-  if(joint&&s!=="tenore"){if(s!=="impostazioni")sub.altro="tenore";return out+accCard()+quoteHtml()+catCard()+`<div class="card"><h2>Conto Revolut</h2><div class="small muted">Non ancora collegato. Quando lo colleghiamo la Home leggerà il saldo reale e i movimenti del conto cointestato.</div></div>`+backCard()}
+  if(joint&&s!=="tenore"){if(s!=="impostazioni")sub.altro="tenore";return out+accCard()+quoteHtml()+catCard()+bancaCard()+backCard()}
   if(s==="tenore"){
     out+=`<div class="glass"><h2 style="margin:0">Quanto spendi al mese</h2><div class="heronum sm">${eur2(tenoreTot())}</div></div>`;
     const TC=["#c2f970","#6cc8f0","#f5c84b","#b79cff","#ff9ec0","#7bd88f","#ffb27a","#ff7a6e"],tt=tenoreTot()||1;
@@ -710,13 +717,7 @@ function vAltro(solo){
       <div class="grid2" style="align-items:end"><div><label>Minimale</label><input inputmode="decimal" data-set="minimale" value="${String(st.minimale).replace(".",",")}"></div><div><label>Contributi fissi</label><input inputmode="decimal" data-set="fissi" value="${String(st.fissi).replace(".",",")}"></div></div>
       ${Object.keys(st.imposta).sort().map(y=>`<div class="small" style="margin-top:12px"><b>${y}</b></div><div class="grid2" style="align-items:end"><div><label>Incassato prima</label><input inputmode="decimal" data-set="incPrima${y}" value="${st["incPrima"+y]??""}" placeholder="0"></div><div><label>Contributi versati</label><input inputmode="decimal" data-set="contrVers${y}" value="${st["contrVers"+y]??""}" placeholder="auto"></div></div><label>Acconti versati l'anno prima</label><input inputmode="decimal" data-set="accVers${y}" value="${st["accVers"+y]??""}" placeholder="auto">`).join("")}</details>
     ${catCard()}
-    <div class="card"><h2>Banca BPER</h2>
-      <label>Codice dell'app</label><input type="password" id="codice" value="${esc(codiceApp())}" placeholder="Lo stesso che hai messo su Vercel" autocomplete="off">
-      <label>Tipo di conto</label><select data-psu><option value="personal" ${(S.banca&&S.banca.psu)!=="business"?"selected":""}>Personale</option><option value="business" ${(S.banca&&S.banca.psu)==="business"?"selected":""}>Business</option></select>
-      <div class="small muted" style="margin-top:10px">${S.banca&&S.banca.session?`Collegata${S.banca.conti&&S.banca.conti.length?" (conto …"+esc(S.banca.conti.map(c=>c.fine).join(", …"))+")":""} fino al ${new Date(S.banca.validUntil).toLocaleDateString("it-IT")}. Ultimo aggiornamento: ${S.banca.ultimoSync?new Date(S.banca.ultimoSync).toLocaleString("it-IT"):"mai"}.`:"Non collegata."}</div>
-      <div class="actions"><button class="btn sm" data-act="collega">${S.banca&&S.banca.session?"Ricollega":"Collega BPER"}</button>${S.banca&&S.banca.session?`<button class="btn ghost sm" data-act="sync">Aggiorna ora</button><button class="btn ghost sm" data-act="recupera">Recupera spariti</button><button class="btn ghost sm" data-act="copiacoll">Copia codice collegamento</button>`:""}</div>
-${S.banca&&S.banca.diag?`<details style="margin-top:12px"><summary class="small">Ultima lettura: ${S.banca.diag.n} movimenti${(S.banca.diag.attesa||[]).length?` · ${S.banca.diag.attesa.length} in attesa`:""}</summary><div class="small" style="margin:6px 0">${(S.banca.diag.attesa||[]).map(m=>`<div class="row"><span class="grow">${m.data.slice(8)}/${m.data.slice(5,7)} · ${esc(m.desc||"")}</span><span>${eur2(m.importo)} · in attesa</span></div>`).join("")}${S.banca.diag.ultimi.map(m=>`<div class="row muted"><span class="grow">${m.data.slice(8)}/${m.data.slice(5,7)} · ${esc(m.desc||"")}</span><span>${eur2(m.importo)} · ${m.gia?"già letto":"nuovo"}</span></div>`).join("")}</div></details>`:""}
-      <details style="margin-top:12px"><summary class="small">Hai collegato BPER da un altro dispositivo?</summary><div class="small muted" style="margin:6px 0">Sull'altro dispositivo premi "Copia codice collegamento", mandatelo (Note, AirDrop) e incollalo qui.</div><div class="row"><input class="grow" id="incollacoll" placeholder="Codice collegamento"><button class="btn sm" data-act="usacoll">Usa</button></div></details></div>
+    ${bancaCard()}
     ${backCard()}`;
   }
   return out;
@@ -738,16 +739,18 @@ function vHomeJ(){
   <div class="glass"><h2 style="margin:0">Da versare questo mese</h2><div class="heronum sm">${eur(d.all)}</div><div class="muted small">${d.q.nic}% Nic ${eur(d.nic)} · ${d.q.chiara}% Chiara ${eur(d.chiara)}</div></div>
   <div class="grid2">${personaBox("Nic","#c2f970",vn,d.nic)}${personaBox("Chiara","#b79cff",vc,d.chiara)}</div>
   <div class="card white"><div class="between"><h2 style="margin:0">In cassa sul conto</h2><b class="num">${eur(vt-usc)}</b></div><div class="small muted" style="margin-top:6px">versato ${eur(vt)} · uscito ${eur(usc)} · fisse ancora da pagare ${eur(fx.nonPag)}</div><div class="actions" style="margin-top:12px"><button class="btn sm" style="background:#0b0d0a;color:#c2f970" data-act="newvers">+ Versamento</button>${nc?`<button class="btn ghost sm" style="color:#0b0d0a;border-color:#0b0d0a" data-go="spese">${nc} da classificare</button>`:""}</div></div>`}
-function bloccoQuota(tit,tipo,m,first){const d=dueJ(m),isF=tipo==="fondo",dov=isF?d.ris:d.all,dn=isF?d.rn:d.nic,dc=isF?d.rc:d.chiara,vn=vers(m,"nic",tipo),vc=vers(m,"chiara",tipo);
-  return `<div class="glass"><div class="between" style="align-items:center"><h2 style="margin:0">${tit}</h2>${first?mpillM(m):""}</div><div class="heronum sm">${eur(dov)}</div><div class="muted small">${d.q.nic}% Nic ${eur(dn)} · ${d.q.chiara}% Chiara ${eur(dc)}</div></div><div class="grid2">${personaBox("Nic","#c2f970",vn,dn)}${personaBox("Chiara","#b79cff",vc,dc)}</div>`}
-function storicoVers(tipo){const L=versTutti().filter(x=>tipo?x.tipo===tipo||x.chi==="chiara":true).sort((a,b)=>b.data.localeCompare(a.data));
-  const righe=L.filter(x=>tipo==="fondo"?x.chi==="nic":tipo==="tenore"?x.chi==="nic":true);
-  return righe}
-function vQuote(){const m=curM,all=versTutti().sort((a,b)=>b.data.localeCompare(a.data));
-  const riga=x=>`<div class="row">${ico(x.chi==="nic"?"N":"C","",x.chi==="nic"?"#c2f970":"#b79cff")}<div class="grow"><div class="ellipsis"><b>${x.chi==="nic"?"Nic":"Chiara"}</b>${x.chi==="nic"?` <span class="muted small">· ${x.tipo==="fondo"?"fondo di coppia":"tenore di vita"}</span>`:""}</div><div class="small muted">${x.data.split("-").reverse().join("/")}${x.auto?" · dal conto personale":""}</div></div><span class="num">${eur2(x.importo)}</span>${x.auto?"":`<button class="btn x" data-edit-vers="${x.id}">›</button>`}</div>`;
-  const st=tipo=>{const L=all.filter(x=>tipo==="fondo"?(x.chi==="nic"&&x.tipo==="fondo"):(x.chi==="nic"&&x.tipo!=="fondo"));return `<div class="card"><h2>Storico di Nic</h2><div class="list">${L.map(riga).join("")||`<div class="muted small">Nessun versamento dal conto personale.</div>`}</div></div>`};
-  const stC=`<div class="card"><div class="between" style="align-items:center;margin-bottom:10px"><h2 style="margin:0">Versamenti di Chiara</h2><button class="btn sm" style="background:#0b0d0a;color:#c2f970" data-act="newvers">+ Versamento</button></div><div class="list">${all.filter(x=>x.chi==="chiara").map(riga).join("")||`<div class="muted small">Nessun versamento.</div>`}</div></div>`;
-  return `<h1>Quote</h1>`+bloccoQuota("Da versare · Tenore di vita","tenore",m,true)+st("tenore")+bloccoQuota("Da versare · Fondo di coppia","fondo",m,false)+st("fondo")+stC}
+let qOpen={};
+function qBox(nome,col,chi,tipo,m){const d=dueJ(m),isF=tipo==="fondo",dov=chi==="nic"?(isF?d.rn:d.nic):(isF?d.rc:d.chiara),v=vers(m,chi,tipo),k=chi+":"+tipo,open=!!qOpen[k],pc=dov?Math.min(100,v/dov*100):0;
+  let L;if(chi==="nic")L=versTutti().filter(x=>x.chi==="nic"&&(isF?x.tipo==="fondo":x.tipo!=="fondo"));
+  else if(isF){const ms=[...new Set(versTutti().filter(x=>x.chi==="chiara").map(x=>ym(x.data)))];L=ms.map(mm=>({id:"r"+mm,data:mm+"-01",importo:vers(mm,"chiara","fondo"),mese:mm,calc:true})).filter(x=>x.importo>0)}
+  else L=versTutti().filter(x=>x.chi==="chiara");
+  L=L.sort((a,b)=>b.data.localeCompare(a.data));
+  const riga=x=>`<div class="row"><div class="grow"><div class="ellipsis">${x.calc?"Resto del versamento · "+meseLabel(x.mese).split(" ")[0]:x.data.split("-").reverse().join("/")}</div>${x.auto?`<div class="small muted">dal conto personale</div>`:""}</div><span class="num">${eur2(x.importo)}</span>${x.auto||x.calc?"":`<button class="btn x" data-edit-vers="${x.id}">›</button>`}</div>`;
+  return `<div class="card kc" style="--k:${col}"><div class="between" data-qtog="${k}" style="align-items:flex-start;cursor:pointer"><div><div class="muted small">${nome}</div><div class="big">${eur(v)}</div><div class="small muted">su ${eur(dov)}${v>dov+1?" · in più "+eur(v-dov):v<dov-1?" · mancano "+eur(dov-v):" · a posto"}</div></div><span class="muted">${open?"▴":"▾"}</span></div><div style="height:6px;border-radius:99px;background:rgba(0,0,0,.14);margin-top:10px;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:${col}"></i></div>${open?`<div class="list" style="margin-top:12px">${L.map(riga).join("")||`<div class="muted small">Nessun versamento.</div>`}</div>`:""}</div>`}
+function bloccoQuota(tit,tipo,m,first){const d=dueJ(m),isF=tipo==="fondo",dov=isF?d.ris:d.all,dn=isF?d.rn:d.nic,dc=isF?d.rc:d.chiara,cN=isF?"#6cc8f0":"#c2f970",cC=isF?"#8aa6ff":"#b79cff";
+  return `<div class="glass${isF?" blue":""}"><div class="between" style="align-items:center"><h2 style="margin:0">${tit}</h2>${first?mpillM(m):""}</div><div class="heronum sm">${eur(dov)}</div><div class="muted small">${d.q.nic}% Nic ${eur(dn)} · ${d.q.chiara}% Chiara ${eur(dc)}</div></div>${qBox("Nic",cN,"nic",tipo,m)}${qBox("Chiara",cC,"chiara",tipo,m)}`}
+function vQuote(){const m=curM;
+  return `<h1>Quote</h1>`+bloccoQuota("Da versare · Tenore di vita","tenore",m,true)+bloccoQuota("Da versare · Fondo di coppia","fondo",m,false)+`<div class="actions"><button class="btn sm" style="background:#0b0d0a;color:#c2f970" data-act="newvers">+ Versamento</button></div>`}
 function vVersJ(){
   const m=curM,d=dueJ(m),l=vsMese(m).sort((a,b)=>b.data.localeCompare(a.data)),vn=vers(m,"nic"),vc=vers(m,"chiara");
   return `<h1>Versamenti</h1><div class="monthnav"><button class="btn ghost sm" data-m="-1">‹</button><b>${meseLabel(m)}</b><button class="btn ghost sm" data-m="1">›</button></div>
@@ -769,7 +772,7 @@ function formVers(x){
     const dl=el.querySelector("#f-del");if(dl)dl.onclick=()=>{S.versamenti=S.versamenti.filter(q=>q!==x);save(true);close();render()};
   });
 }
-function quoteHtml(){const q=quoteJ(),t=tenoreTot(),d=dueJ();return `<div class="card"><h2>Divisione delle quote</h2><label>Quota di Nic %</label><input inputmode="decimal" data-quota="1" value="${q.nic}"><div class="small muted" style="margin-top:6px">Quota di Chiara ${q.chiara}%. Vale per il tenore di vita e per il fondo di coppia.</div><label>Mesi di fondo da mettere da parte</label><input inputmode="decimal" data-mesif="1" value="${S.settings.mesiFondo||0}"><div class="small muted" style="margin-top:6px">Il fondo si costruisce in 12 mesi: ${eur2(d.fon)} al mese.</div><div class="row" style="margin-top:12px"><div class="grow"><b>Nic</b> · tenore ${eur2(d.nic)} · fondo ${eur2(d.rn)}</div></div><div class="row"><div class="grow"><b>Chiara</b> · tenore ${eur2(d.chiara)} · fondo ${eur2(d.rc)}</div></div></div>`}
+function quoteHtml(){const q=quoteJ();return `<div class="card"><h2>Divisione delle quote</h2><div class="grid2"><div><label>Quota Nic %</label><input inputmode="decimal" data-quota="nic" value="${q.nic}"></div><div><label>Quota Chiara %</label><input inputmode="decimal" data-quota="chiara" value="${q.chiara}"></div></div></div>`}
 function setProf(j){if(j===joint)return;save();joint=j;try{localStorage.setItem(PROF,j?"joint":"pers")}catch(e){}carica();syncAttacca();view="home";sub.altro="tenore";curM=ym(todayISO());render();toast(j?"Conto cointestato":"Profilo personale")}
 function openMenu(){
   const bg=document.createElement("div");bg.className="side-bg";
@@ -777,7 +780,7 @@ function openMenu(){
   const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden><button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button><button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 09:43</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 09:50</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
@@ -984,7 +987,7 @@ async function api(path,body){
 }
 async function collegaBanca(){
   if(!codiceApp())return toast("Prima inserisci il codice dell'app");
-  try{const r=await api("start",{psu_type:S.banca&&S.banca.psu||"personal"});location.href=r.url}catch(e){toast(e.message)}
+  try{const r=await api("start",{psu_type:S.banca&&S.banca.psu||"personal",banca:joint?"revolut":"bper"});location.href=r.url}catch(e){toast(e.message)}
 }
 let syncInCorso=false;
 async function syncBanca(manuale,recupera){
@@ -1006,7 +1009,7 @@ async function syncBanca(manuale,recupera){
     const bk=[];r.tx.forEach(m=>{const k="bper|"+m.id;if(S.importati[k]){bk.push(m);return}
       const hit=Object.keys(att).find(ak=>Math.abs(att[ak].importo-m.importo)<0.005&&(!att[ak].desc||att[ak].desc.slice(0,15)===(m.desc||"").slice(0,15)));
       if(hit&&!pend.some(p=>p.id===hit)){S.importati[k]=1;delete att[hit]}else bk.push(m)});
-    const n=ingest(pend.concat(bk).map(m=>({...m,k:"bper|"+m.id})),"piva");
+    const n=ingest(pend.concat(bk).map(m=>({...m,k:(joint?"rev|":"bper|")+m.id})),joint?"cointestato":"piva");
     b.ultimoSync=new Date().toISOString();b.stato="AUTHORIZED";b.syncErr="";S.ultimoAggiornamento=todayISO();
     try{const sl=await api("saldo",{session_id:b.session,presente:true});if(sl&&typeof sl.saldo==="number"){b.saldo=sl.saldo;b.saldoAt=new Date().toISOString();b.saldoAuto=true;b.saldoTipo=(sl.conti&&sl.conti[0]&&sl.conti[0].tipo)||"?";b.saldoErr="";b.syncErr=""}else{b.saldoErr="BPER non ha mandato il saldo"}}catch(e){b.saldoErr=/multiplicity|exceed|rate/i.test(e.message||"")?"BPER ha finito le letture consentite per oggi, riprova domani":(e.message||"errore")}
     save(true);render();
@@ -1019,7 +1022,7 @@ async function chiudiCollegamento(code){
   history.replaceState(null,"",location.pathname);
   try{const r=await api("finish",{code});
     S.banca={...(S.banca||{}),session:r.session_id,validUntil:r.valid_until,conti:r.conti,stato:"AUTHORIZED",ultimoSync:null};
-    save();toast("BPER collegata");await syncBanca(true);
+    save();toast((joint?"Revolut":"BPER")+" collegata");await syncBanca(true);
   }catch(e){toast("Collegamento non riuscito: "+e.message)}
 }
 function oreDa(iso){if(!iso)return null;return Math.floor((Date.now()-new Date(iso))/36e5)}
@@ -1055,6 +1058,7 @@ document.addEventListener("pointerdown",e=>{
 });
 document.addEventListener("click",e=>{
   const el=e.target.closest(".ellipsis");if(el&&!e.target.closest("button,select,input,a")){el.classList.toggle("open");return}
+  {const qt=e.target.closest("[data-qtog]");if(qt){const k=qt.dataset.qtog;qOpen[k]=!qOpen[k];const y=window.scrollY;render();window.scrollTo(0,y);return}}
   if(e.target.closest("[data-dettog]")){dettOpen=!dettOpen;const y=window.scrollY;render();window.scrollTo(0,y);return}
   if(e.target.closest("[data-rictog]")){uscRic=!uscRic;const y=window.scrollY;render();window.scrollTo(0,y);return}
   if(e.target.closest("[data-dapbox]")&&!e.target.closest("button")){dapOpen=!dapOpen;const y=window.scrollY;render();window.scrollTo(0,y);return}
@@ -1149,7 +1153,7 @@ function end(){if(!r)return;const t=r;r=null;if(on&&dx>90){const v=voci().find(q
 document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)})();
 document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
   if(d.mesif){S.settings.mesiFondo=Math.max(0,Math.min(36,num(t.value)||0));save();render();return}
-  if(d.quota){S.joint.nic=Math.max(0,Math.min(100,num(t.value)||0));save();render();return}
+  if(d.quota){const v=Math.max(0,Math.min(100,num(t.value)||0));S.joint.nic=d.quota==="chiara"?100-v:v;save();render();return}
   if(d.cmens!==undefined){const v=num(t.value);{const x=cInfo(d.cmens);S.clientiInfo[d.cmens]={...x,mensileM:{...(x.mensileM||{}),[curM]:t.value.trim()===""?0:(v||0)}}};save();return render()}
   if(d.catname!==undefined){const old=d.catname,nu=t.value.trim();
     if(!nu||nu===old)return render();
