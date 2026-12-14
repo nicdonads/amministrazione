@@ -222,6 +222,7 @@ function carica(){
   if(!S||!S.v)S=joint?jointVuoto():defaultState();
   if(!S||!S.v)S=defaultState();
   if(joint){S.versamenti=S.versamenti||[];S.joint=S.joint||{nic:70,chiara:30}}
+  avMirror();
 {const st=S.settings;if(st.inpsRid===undefined){if(st.inps===26.07)st.inps=24.48;st.inpsRid=50;st.inpsRidFino=2027}if(!st.prudente){st.inpsRid=0;st.prudente=1}if(st.sgravio===undefined){st.sgravio=50;st.sgravioFino=2027;st.minimale=18555;st.fissi=4549.7}}
 S.tenore.forEach(sx=>sx.voci.forEach(vx=>{if(vx.rate===undefined&&/^quota mensile$|cointest|conto comune|chiara/i.test(vx.nome))vx.rate=true}));
 S.clientiInfo=S.clientiInfo||{};
@@ -254,9 +255,13 @@ try{const _n=JSON.parse(localStorage.getItem(KEY+"_nav")||"null");if(_n){if(_n.v
 let db=null,user=null,unsub=null,pushT=null,cloudReady=false,authReady=false;
 const cloudDoc=()=>joint?db.collection("joint").doc("main"):db.collection("users").doc(user.uid);
 const haDati=x=>((x.incassi||[]).length+(x.spese||[]).length+(x.tasse||[]).length+(x.versamenti||[]).length)>0;
+const avKey=j=>"finnifi_av_"+(j?"joint":"pers");
+function avMirror(){try{if(S&&S.avatar)localStorage.setItem(avKey(joint),S.avatar);else localStorage.removeItem(avKey(joint))}catch(e){}}
+const avGet=j=>{try{return localStorage.getItem(avKey(j))||""}catch(e){return ""}};
 function save(touch){
   S.updatedAt=Date.now(); if(touch)S.ultimoAggiornamento=todayISO();
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  avMirror();
   if(db&&user&&cloudReady){clearTimeout(pushT);pushT=setTimeout(()=>cloudDoc().set({json:JSON.stringify(S),updatedAt:S.updatedAt,by:user.email}).catch(()=>toast("Sync cloud non riuscita")),600)}
 }
 function applicaCloud(d){try{localStorage.setItem(KEY,d.json)}catch(e){}carica();render()}
@@ -692,13 +697,15 @@ function bancaCard(){const BN=joint?"Revolut":"BPER";return `<div class="card"><
       <div class="actions"><button class="btn sm" data-act="collega">${S.banca&&S.banca.session?"Ricollega":"Collega "+BN}</button>${S.banca&&S.banca.session?`<button class="btn ghost sm" data-act="sync">Aggiorna ora</button><button class="btn ghost sm" data-act="recupera">Recupera spariti</button><button class="btn ghost sm" data-act="copiacoll">Copia codice collegamento</button>`:""}</div>
 ${S.banca&&S.banca.diag?`<details style="margin-top:12px"><summary class="small">Ultima lettura: ${S.banca.diag.n} movimenti${(S.banca.diag.attesa||[]).length?` · ${S.banca.diag.attesa.length} in attesa`:""}</summary><div class="small" style="margin:6px 0">${(S.banca.diag.attesa||[]).map(m=>`<div class="row"><span class="grow">${m.data.slice(8)}/${m.data.slice(5,7)} · ${esc(m.desc||"")}</span><span>${eur2(m.importo)} · in attesa</span></div>`).join("")}${S.banca.diag.ultimi.map(m=>`<div class="row muted"><span class="grow">${m.data.slice(8)}/${m.data.slice(5,7)} · ${esc(m.desc||"")}</span><span>${eur2(m.importo)} · ${m.gia?"già letto":"nuovo"}</span></div>`).join("")}</div></details>`:""}
       <details style="margin-top:12px"><summary class="small">Hai collegato ${BN} da un altro dispositivo?</summary><div class="small muted" style="margin:6px 0">Sull'altro dispositivo premi "Copia codice collegamento", mandatelo (Note, AirDrop) e incollalo qui.</div><div class="row"><input class="grow" id="incollacoll" placeholder="Codice collegamento"><button class="btn sm" data-act="usacoll">Usa</button></div></details></div>`}
+function cardFoto(){const ph=S.avatar||"";return `<div class="card"><h2>Foto profilo</h2><div class="between" style="align-items:center;gap:14px"><span class="avatar" style="width:64px;height:64px;font-size:${joint?18:24}px${ph?";background:url("+ph+") center/cover no-repeat":""}">${ph?"":joint?"N+C":"N"}</span><div class="actions" style="margin:0"><button class="btn sm" data-act="avPick">${ph?"Cambia foto":"Scegli foto"}</button>${ph?`<button class="btn ghost sm" data-act="avDel">Rimuovi</button>`:""}</div></div></div>`}
+function avPick(){const i=document.createElement("input");i.type="file";i.accept="image/*";i.onchange=()=>{const f=i.files&&i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const N=192,c=document.createElement("canvas");c.width=c.height=N;const m=Math.min(im.width,im.height),sx=(im.width-m)/2,sy=(im.height-m)/2,x=c.getContext("2d");x.drawImage(im,sx,sy,m,m,0,0,N,N);S.avatar=c.toDataURL("image/jpeg",.85);save(true);render();toast("Foto aggiornata")};im.onerror=()=>toast("Immagine non valida");im.src=r.result};r.readAsDataURL(f)};i.click()}
 function accCard(){return FIREBASE_CONFIG?`<div class="card"><h2>Account</h2>${user?`<div class="between" style="align-items:center"><div class="ellipsis">${esc(user.email)}</div><button class="btn ghost sm" data-act="logout">Esci</button></div>`:`<button class="btn lime" data-act="login" style="width:100%">Accedi con Google</button>`}</div>`:""}
 function catCard(){return `<div class="card"><h2>Categorie uscite variabili</h2><div class="small muted" style="margin:-4px 0 10px">Le sottocategorie delle uscite variabili. Quelle delle uscite ricorrenti si modificano nel Tenore di vita. "Da classificare" è fissa.</div>${cats().filter(c=>c!=="Da classificare").map(c=>`<div class="tv-item" style="grid-template-columns:14px 1fr 34px"><i class="cdot" style="background:${catCol(c)}"></i><input value="${esc(c)}" data-catname="${esc(c)}"><button class="btn x" data-delcat="${esc(c)}">✕</button></div>`).join("")}<div class="actions"><button class="btn ghost sm" data-act="addcat">+ Categoria</button></div></div>`}
 function backCard(){return `<div class="card"><h2>Backup</h2><div class="actions"><button class="btn ghost sm" data-act="export">Esporta backup</button><button class="btn ghost sm" data-act="restore">Ripristina backup</button><button class="btn ghost sm" data-act="restoreparz">Importa solo clienti e tenore</button></div></div>`}
 function vAltro(solo){
   const s=solo||sub.altro;
   let out=solo?`<h1>Clienti</h1>`:`<h1>Altro</h1><div class="seg">${(joint?[["tenore","Tenore di vita"],["impostazioni","Impostazioni"]]:[["tenore","Tenore di vita"],["impostazioni","Impostazioni"]]).map(([k,l])=>`<button class="${s===k?"on":""}" data-sub="${k}">${l}</button>`).join("")}</div>`;
-  if(joint&&s!=="tenore"){if(s!=="impostazioni")sub.altro="tenore";return out+accCard()+quoteHtml()+catCard()+bancaCard()+backCard()}
+  if(joint&&s!=="tenore"){if(s!=="impostazioni")sub.altro="tenore";return out+cardFoto()+accCard()+quoteHtml()+catCard()+bancaCard()+backCard()}
   if(s==="tenore"){
     out+=`<div class="glass"><h2 style="margin:0">Quanto spendi al mese</h2><div class="heronum sm">${eur2(tenoreTot())}</div></div>`;
     const TC=["#c2f970","#6cc8f0","#f5c84b","#b79cff","#ff9ec0","#7bd88f","#ffb27a","#ff7a6e"],tt=tenoreTot()||1;
@@ -732,7 +739,7 @@ function vAltro(solo){
   }
   if(s==="impostazioni"){
     const st=S.settings;
-    out+=accCard();
+    out+=cardFoto()+accCard();
     out+=`<div class="card"><h2>Aliquote forfettario</h2><label>Punto zero tasse</label><input type="date" data-setdate="puntoZero" value="${st.puntoZero||""}"><div class="small muted" style="margin:4px 0 12px">Gli incassi fino a questa data sono già accantonati: non pesano sul netto rimanente.</div><div class="grid2"><div><label>Coefficiente %</label><input inputmode="decimal" data-set="coeff" value="${st.coeff}"></div><div><label>INPS commercianti %</label><input inputmode="decimal" data-set="inps" value="${String(st.inps).replace(".",",")}"></div></div>
       <div class="grid2"><div><label>Sgravio contributivo %</label><input inputmode="decimal" data-set="inpsRid" value="${st.inpsRid}"></div><div><label>Sgravio fino all'anno</label><input inputmode="numeric" data-set="inpsRidFino" value="${st.inpsRidFino}"></div></div>
       ${Object.keys(st.imposta).sort().map(y=>`<label>Imposta sostitutiva ${y} %</label><input inputmode="decimal" data-imp="${y}" value="${st.imposta[y]}">`).join("")}
@@ -808,10 +815,10 @@ function setProf(j){if(j===joint||(!j&&soloJoint()))return;save();joint=j;try{lo
 function openMenu(){
   const bg=document.createElement("div");bg.className="side-bg";
   const items=joint?[["tenore","Tenore di vita"],["impostazioni","Impostazioni"]]:[["tenore","Tenore di vita"],["impostazioni","Impostazioni"]];
-  const av=(j,sz)=>`<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}">${j?"N+C":"N"}</span>`;
+  const av=(j,sz)=>{const ph=avGet(j);return `<span class="avatar" style="${sz?"width:38px;height:38px;font-size:"+(j?12:15)+"px":j?"font-size:14px;letter-spacing:-.02em":""}${ph?";background:url("+ph+") center/cover no-repeat":""}">${ph?"":j?"N+C":"N"}</span>`};
   bg.innerHTML=`<aside class="side"><button class="who" data-acc="1" aria-expanded="false">${av(joint)}<div style="flex:1;text-align:left"><b>${joint?"Nic e Chiara":"Nic"}</b><span class="m">${joint?"Conto cointestato":"Profilo personale"}</span></div><svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="accs" hidden>${soloJoint()?"":`<button class="mi ${joint?"":"on"}" data-pf="p"><span style="display:flex;align-items:center;gap:10px">${av(false,1)}Personale · Nic</span>${joint?"":"<span>✓</span>"}</button>`}<button class="mi ${joint?"on":""}" data-pf="j"><span style="display:flex;align-items:center;gap:10px">${av(true,1)}Cointestato · Nic e Chiara</span>${joint?"<span>✓</span>":""}</button></div>
-  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 16:54</div></aside>`;
+  <div class="lbl">Gestione</div>${items.map(([k,l])=>`<button class="mi" data-mi="${k}">${l}<span class="muted">›</span></button>`).join("")}<div class="small muted" style="margin-top:auto;padding:12px 4px 0">Versione 14 dic 2026 · 16:56</div></aside>`;
   bg.addEventListener("click",e=>{if(e.target===bg)return bg.remove();const b=e.target.closest("button");if(!b)return;if(b.dataset.acc){const a=bg.querySelector(".accs");a.hidden=!a.hidden;b.setAttribute("aria-expanded",String(!a.hidden));return}if(b.dataset.pf){bg.remove();setProf(b.dataset.pf==="j")}else if(b.dataset.mi){bg.remove();view="altro";sub.altro=b.dataset.mi;render()}});
   document.body.appendChild(bg);
 }
@@ -1173,6 +1180,8 @@ document.addEventListener("click",e=>{
   if(act==="addcat"){ask("Nome della nuova categoria").then(n=>{n=(n||"").trim();if(!n)return;if(cats().some(c=>c.toLowerCase()===n.toLowerCase()))return toast("Esiste già");addCat(n);render()});return}
   if(act==="addcli"){ask("Nome del cliente").then(n=>{if(n){const nn=n.trim();if(!S.clienti.includes(nn))S.clienti.push(nn);const x=cInfo(nn);S.clientiInfo[nn]={...x,attivo:false,mensile:x.mensile||"",attivoM:{...(x.attivoM||{}),[curM]:true}};save();render()}});return}
   if(act==="simtasse"){const a=tasseStato().arretrato;const imp=Math.ceil(Math.max(a,0)+25);ingest([{k:"sim"+uid(),data:todayISO(),desc:"TASSE FATTURE DICEMBRE",importo:-imp}]);save();render();toast(a>1?"Bonifico letto: tasse coperte, "+eur(imp-a)+" nelle evenienze":"Tasse già coperte: "+eur(imp)+" nelle evenienze");return}
+  if(act==="avPick"){avPick();return}
+  if(act==="avDel"){delete S.avatar;save(true);render();return}
   if(act==="login")return login();
   if(act==="skipLogin"){try{localStorage.setItem("finnifi_skip","1")}catch(e){}return aggiornaGate()}
   if(act==="logout"){if(confirm("Esco dall'account? I dati restano su questo dispositivo."))firebase.auth().signOut().then(()=>{try{localStorage.removeItem("finnifi_skip")}catch(e){}});return}
