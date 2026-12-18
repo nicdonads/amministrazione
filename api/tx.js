@@ -11,6 +11,7 @@ export default async function handler(req, res) {
     if (s.status && s.status !== 'AUTHORIZED') return res.status(200).json({ stato: s.status, tx: [] });
     const from = /^\d{4}-\d{2}-\d{2}$/.test(date_from || '') ? date_from : new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
     const out = [], attesa = [];
+    let attesaErr = null;
     for (const uid of s.accounts || []) for (const stFiltro of [null, 'PDNG']) {
       let key = null, giri = 0;
       do {
@@ -19,7 +20,7 @@ export default async function handler(req, res) {
         if (key) q.set('continuation_key', key);
         let r;
         try { r = await eb('/accounts/' + encodeURIComponent(uid) + '/transactions?' + q, { headers: psu(req) }); }
-        catch (e) { if (stFiltro) break; throw e; }
+        catch (e) { if (stFiltro) { attesaErr = String((e && e.message) || e).slice(0, 160); break; } throw e; }
         for (const t of r.transactions || []) {
           const amt = parseFloat((t.transaction_amount && t.transaction_amount.amount) || '0');
           const segno = t.credit_debit_indicator === 'DBIT' ? -1 : 1;
@@ -35,6 +36,6 @@ export default async function handler(req, res) {
         key = r.continuation_key || null;
       } while (key && ++giri < 20);
     }
-    res.status(200).json({ stato: 'AUTHORIZED', valid_until: s.access && s.access.valid_until, tx: out, inAttesa: attesa });
+    res.status(200).json({ stato: 'AUTHORIZED', valid_until: s.access && s.access.valid_until, tx: out, inAttesa: attesa, attesaErr });
   } catch (e) { fail(res, e); }
 }
